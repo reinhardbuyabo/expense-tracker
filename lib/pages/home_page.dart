@@ -1,3 +1,4 @@
+import 'package:expense_tracker/bar-graph/bar_graph.dart';
 import 'package:expense_tracker/components/my_list_tile.dart';
 import 'package:expense_tracker/database/expense_database.dart';
 import 'package:expense_tracker/helper/helper_functions.dart';
@@ -17,10 +18,24 @@ class _HomePageState extends State<HomePage> {
   TextEditingController nameController = TextEditingController();
   TextEditingController amountController = TextEditingController();
 
+  // futures to load graph data
+  Future<Map<int, double>>? _monthlyTotalsFuture;
+
   @override
   void initState() {
+    // read db on initial startup
     Provider.of<ExpenseDatabase>(context, listen: false).readExpenses();
+    // load futures
+    refreshGraphData();
     super.initState();
+  }
+
+  // refresh graph data
+  void refreshGraphData() {
+    _monthlyTotalsFuture = Provider.of<ExpenseDatabase>(
+      context,
+      listen: false,
+    ).calculateMonthlyTotals();
   }
 
   // open new expense box
@@ -57,8 +72,8 @@ class _HomePageState extends State<HomePage> {
   // open edit box
   void openEditBox(Expense expense) {
     // pre-fill existing values into textfields
-    String existingName = expense.name;
-    String existingAmount = expense.amount.toString();
+    nameController.text = expense.name;
+    amountController.text = expense.amount.toString();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -68,12 +83,12 @@ class _HomePageState extends State<HomePage> {
           children: [
             TextField(
               controller: nameController,
-              decoration: InputDecoration(hintText: existingName),
+              decoration: const InputDecoration(hintText: "Name"),
             ),
 
             TextField(
               controller: amountController,
-              decoration: InputDecoration(hintText: existingAmount),
+              decoration: const InputDecoration(hintText: "Amount"),
             ),
           ],
         ),
@@ -110,27 +125,88 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Consumer<ExpenseDatabase>(
-      builder: (context, value, child) => Scaffold(
-        floatingActionButton: FloatingActionButton(
-          onPressed: openNewExpenseBox,
-          child: const Icon(Icons.add),
-        ),
-        body: ListView.builder(
-          itemCount: value.allExpense.length,
-          itemBuilder: (context, index) {
-            // get individual expense
-            Expense individualExpense = value.allExpense[index];
+      builder: (context, value, child) {
+        // get dates
+        int startMonth = value.getStartMonth();
+        int startYear = value.getStartYear();
+        int currentMonth = DateTime.now().month;
+        int currentYear = DateTime.now().year;
 
-            // return list title UI
-            return MyListTile(
-              title: individualExpense.name,
-              trailing: formatAmount(individualExpense.amount),
-              onEditPressed: (context) => openEditBox(individualExpense),
-              onDeletePressed: (context) => openDeleteBox(individualExpense),
-            );
-          },
-        ),
-      ),
+        // calculate the number of months since the first month
+        int monthCount = calculateMonthcount(
+          startYear,
+          startMonth,
+          currentYear,
+          currentMonth,
+        );
+
+        // only display the expenses for the current month
+        // return uI
+        return Scaffold(
+          floatingActionButton: FloatingActionButton(
+            onPressed: openNewExpenseBox,
+            child: const Icon(Icons.add),
+          ),
+          body: SafeArea(
+            child: Column(
+              children: [
+                // Graph UI
+                SizedBox(
+                  height: 250,
+                  child: FutureBuilder(
+                    future: _monthlyTotalsFuture,
+                    builder: (context, snapshot) {
+                      // data is loaded
+                      if (snapshot.connectionState == ConnectionState.done) {
+                        final monthlyTotals = snapshot.data ?? {};
+
+                        // create the list of monthly summary
+                        List<double> monthlySummary = List.generate(
+                          monthCount,
+                          (index) {
+                            int month = startMonth + index;
+                            int year = startYear + (month - 1) ~/ 12;
+                            month = ((month - 1) % 12) + 1;
+                            return monthlyTotals[year * 12 + month] ?? 0.0;
+                          },
+                        );
+                        return MyBarGraph(
+                          monthlySummary: monthlySummary,
+                          startMonth: startMonth,
+                        );
+                      } else {
+                        // loading ...
+                        return const Center(child: Text("Loading..."));
+                      }
+                    },
+                  ),
+                ),
+
+                // Expense List UI
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: value.allExpense.length,
+                    itemBuilder: (context, index) {
+                      // get individual expense
+                      Expense individualExpense = value.allExpense[index];
+
+                      // return list title UI
+                      return MyListTile(
+                        title: individualExpense.name,
+                        trailing: formatAmount(individualExpense.amount),
+                        onEditPressed: (context) =>
+                            openEditBox(individualExpense),
+                        onDeletePressed: (context) =>
+                            openDeleteBox(individualExpense),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -167,6 +243,9 @@ class _HomePageState extends State<HomePage> {
 
           // save to db
           await context.read<ExpenseDatabase>().createNewExpense(newExpense);
+
+          // refresh Graph Data
+          refreshGraphData();
 
           // clear controllers
           nameController.clear();
@@ -206,6 +285,9 @@ class _HomePageState extends State<HomePage> {
             existingId,
             updatedExpense,
           );
+
+          // refresh graph
+          refreshGraphData();
         }
       },
       child: Text("Edit"),
@@ -220,8 +302,11 @@ class _HomePageState extends State<HomePage> {
 
         // delete expense from db
         await context.read<ExpenseDatabase>().deletedExpense(id);
+
+        // refresh graph
+        refreshGraphData();
       },
-     child: const Text("Delete"),
+      child: const Text("Delete"),
     );
   }
 }

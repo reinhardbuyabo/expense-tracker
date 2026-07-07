@@ -62,4 +62,53 @@ class ExpenseDatabase extends ChangeNotifier {
   }
 
   // HELPER
+  // Calculate total expenses for each month
+  Future<Map<int, double>> calculateMonthlyTotals() async {
+    // ensure the expenses are read from the db
+    await readExpenses();
+
+    // create a map to keep track of total expenses per month
+    Map<int, double> monthlyTotals = {};
+
+    // iterate over all expenses
+    for (var expense in _allExpenses) {
+      int year = expense.date.year;
+      int month = expense.date.month;
+      int key = year * 12 + month;
+
+      if (!monthlyTotals.containsKey(key)) {
+        monthlyTotals[key] = 0;
+      }
+
+      monthlyTotals[key] = monthlyTotals[key]! + expense.amount;
+    }
+
+    return monthlyTotals;
+  }
+
+  // Get Start Month
+  int getStartMonth() {
+    if (_allExpenses.isEmpty) {
+      return DateTime.now()
+          .month; // Default to current month if no expenses are recorded
+    }
+
+    // sort expenses by date to find the earliest
+    _allExpenses.sort((a, b) => a.date.compareTo(b.date));
+
+    return _allExpenses.first.date.month;
+  }
+
+  // Get Start Year
+  int getStartYear() {
+    if (_allExpenses.isEmpty) {
+      return DateTime.now()
+          .year; // Default to current year if no expenses are recorded
+    }
+
+    // sort expenses by date to find the earliest
+    _allExpenses.sort((a, b) => a.date.compareTo(b.date));
+
+    return _allExpenses.first.date.year;
+  }
 }
