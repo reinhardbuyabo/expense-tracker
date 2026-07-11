@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 class MyBarGraph extends StatefulWidget {
   final List<double> monthlySummary; // [25, 500, 12000, ...]
   final int startMonth; // 0 Jan, 1 Feb
+  final Color barColor;
   const MyBarGraph({
     super.key,
     required this.monthlySummary,
     required this.startMonth,
+    this.barColor = Colors.blue,
   });
 
   @override
@@ -55,7 +57,7 @@ class _MyBarGraphState extends State<MyBarGraph> {
             .map(
               (data) => BarChartGroupData(
                 x: data.x,
-                barRods: [BarChartRodData(toY: data.y)],
+                barRods: [BarChartRodData(toY: data.y, color: widget.barColor)],
               ),
             )
             .toList(),

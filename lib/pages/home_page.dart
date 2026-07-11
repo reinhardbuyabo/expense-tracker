@@ -1,10 +1,15 @@
 import 'package:expense_tracker/database/expense_database.dart';
 import 'package:expense_tracker/helper/helper_functions.dart';
 import 'package:expense_tracker/models/expense.dart';
+import 'package:expense_tracker/models/income.dart';
+import 'package:expense_tracker/pages/all_transactions_page.dart';
+import 'package:expense_tracker/pages/monthly_summary_page.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
+
+enum AppPage { dashboard, allTransactions, monthlySummary }
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -14,9 +19,15 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  AppPage _currentPage = AppPage.dashboard;
+
   DateTime _selectedDate = DateTime.now();
   DateTime _focusedDate = DateTime.now();
   CalendarFormat _calendarFormat = CalendarFormat.month;
+
+  // dialog controllers
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _amountController = TextEditingController();
 
   @override
   void initState() {
@@ -26,6 +37,13 @@ class _HomePageState extends State<HomePage> {
       db.readExpenses();
       db.readIncomes();
     });
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _amountController.dispose();
+    super.dispose();
   }
 
   Set<DateTime> _getTransactionDates(FinanceDatabase db) {
@@ -43,119 +61,316 @@ class _HomePageState extends State<HomePage> {
     final dayStart = DateTime(date.year, date.month, date.day);
     final dayEnd = dayStart.add(const Duration(days: 1));
 
-    final expenses = db.allExpenses
-        .where((e) => e.date.isAfter(dayStart.subtract(const Duration(seconds: 1))) && e.date.isBefore(dayEnd))
-        .toList();
+    final expenses = db.allExpenses.where(
+      (e) =>
+          e.date.isAfter(dayStart.subtract(const Duration(seconds: 1))) &&
+          e.date.isBefore(dayEnd),
+    );
 
-    final incomes = db.allIncomes
-        .where((i) => i.date.isAfter(dayStart.subtract(const Duration(seconds: 1))) && i.date.isBefore(dayEnd))
-        .toList();
+    final incomes = db.allIncomes.where(
+      (i) =>
+          i.date.isAfter(dayStart.subtract(const Duration(seconds: 1))) &&
+          i.date.isBefore(dayEnd),
+    );
 
     return [...expenses, ...incomes]
       ..sort((a, b) => (a as dynamic).date.compareTo((b as dynamic).date));
+  }
+
+  void _openAddExpenseDialog() {
+    _nameController.clear();
+    _amountController.clear();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New Expense'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(hintText: 'Name'),
+            ),
+            TextField(
+              controller: _amountController,
+              decoration: const InputDecoration(hintText: 'Amount'),
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              if (_nameController.text.isNotEmpty &&
+                  _amountController.text.isNotEmpty) {
+                Navigator.pop(ctx);
+                final expense = Expense(
+                  name: _nameController.text,
+                  amount: convertStringToDouble(_amountController.text),
+                  date: _selectedDate,
+                );
+                await context.read<FinanceDatabase>().createExpense(expense);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openAddIncomeDialog() {
+    _nameController.clear();
+    _amountController.clear();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New Income'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(hintText: 'Name'),
+            ),
+            TextField(
+              controller: _amountController,
+              decoration: const InputDecoration(hintText: 'Amount'),
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              if (_nameController.text.isNotEmpty &&
+                  _amountController.text.isNotEmpty) {
+                Navigator.pop(ctx);
+                final income = Income(
+                  name: _nameController.text,
+                  amount: convertStringToDouble(_amountController.text),
+                  date: _selectedDate,
+                );
+                await context.read<FinanceDatabase>().createIncome(income);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<FinanceDatabase>(
       builder: (context, db, child) {
-        final transactionDates = _getTransactionDates(db);
-        final dayTransactions = _getTransactionsForDate(db, _selectedDate);
-
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('Expense Tracker'),
-          ),
-          body: Column(
-            children: [
-              TableCalendar(
-                firstDay: DateTime(2020),
-                lastDay: DateTime.now().add(const Duration(days: 365)),
-                focusedDay: _focusedDate,
-                selectedDayPredicate: (day) =>
-                    isSameDay(_selectedDate, day),
-                calendarFormat: _calendarFormat,
-                onFormatChanged: (format) =>
-                    setState(() => _calendarFormat = format),
-                onDaySelected: (selectedDay, focusedDay) {
-                  setState(() {
-                    _selectedDate = selectedDay;
-                    _focusedDate = focusedDay;
-                  });
-                },
-                eventLoader: (day) =>
-                    transactionDates.contains(day) ? [1] : [],
-                calendarStyle: CalendarStyle(
-                  todayDecoration: BoxDecoration(
+          appBar: AppBar(title: Text(_appBarTitle)),
+          drawer: Drawer(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                DrawerHeader(
+                  decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.primary,
-                    shape: BoxShape.circle,
                   ),
-                  selectedDecoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.secondary,
-                    shape: BoxShape.circle,
-                  ),
-                  markerDecoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.tertiary,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                headerStyle: const HeaderStyle(
-                  formatButtonVisible: true,
-                  titleCentered: true,
-                ),
-              ),
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      DateFormat('EEEE, MMM d').format(_selectedDate),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Text(
-                      'Net: ${formatAmount(db.getNetBalance())}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
-                ),
-              ),
-              if (dayTransactions.isEmpty)
-                const Expanded(
-                  child: Center(child: Text('No transactions for this day')),
-                )
-              else
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: dayTransactions.length,
-                    itemBuilder: (context, index) {
-                      final txn = dayTransactions[index];
-                      final isExpense = txn is Expense;
-                      final txn2 = txn as dynamic;
-                      return ListTile(
-                        leading: Icon(
-                          isExpense ? Icons.arrow_upward : Icons.arrow_downward,
-                          color: isExpense ? Colors.red : Colors.green,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        'Expense Tracker',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          fontSize: 24,
                         ),
-                        title: Text(txn2.name),
-                        subtitle: Text(txn2.category.isNotEmpty ? txn2.category : ''),
-                        trailing: Text(
-                          '${isExpense ? '-' : '+'}${formatAmount((txn2.amount as double).abs())}',
-                          style: TextStyle(
-                            color: isExpense ? Colors.red : Colors.green,
-                            fontWeight: FontWeight.bold,
-                          ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Net: ${formatAmount(db.getNetBalance())}',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          fontSize: 16,
                         ),
-                      );
-                    },
+                      ),
+                    ],
                   ),
                 ),
-            ],
+                ListTile(
+                  leading: const Icon(Icons.calendar_month),
+                  title: const Text('Dashboard'),
+                  selected: _currentPage == AppPage.dashboard,
+                  onTap: () {
+                    setState(() => _currentPage = AppPage.dashboard);
+                    Navigator.pop(context);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.list),
+                  title: const Text('All Transactions'),
+                  selected: _currentPage == AppPage.allTransactions,
+                  onTap: () {
+                    setState(() => _currentPage = AppPage.allTransactions);
+                    Navigator.pop(context);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.bar_chart),
+                  title: const Text('Monthly Summary'),
+                  selected: _currentPage == AppPage.monthlySummary,
+                  onTap: () {
+                    setState(() => _currentPage = AppPage.monthlySummary);
+                    Navigator.pop(context);
+                  },
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                  title: const Text('Add Expense'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _openAddExpenseDialog();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.add_circle_outline, color: Colors.green),
+                  title: const Text('Add Income'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _openAddIncomeDialog();
+                  },
+                ),
+              ],
+            ),
           ),
+          body: _buildBody(db),
         );
       },
+    );
+  }
+
+  String get _appBarTitle {
+    switch (_currentPage) {
+      case AppPage.dashboard:
+        return 'Dashboard';
+      case AppPage.allTransactions:
+        return 'All Transactions';
+      case AppPage.monthlySummary:
+        return 'Monthly Summary';
+    }
+  }
+
+  Widget _buildBody(FinanceDatabase db) {
+    switch (_currentPage) {
+      case AppPage.dashboard:
+        return _buildDashboard(db);
+      case AppPage.allTransactions:
+        return const AllTransactionsPage();
+      case AppPage.monthlySummary:
+        return const MonthlySummaryPage();
+    }
+  }
+
+  Widget _buildDashboard(FinanceDatabase db) {
+    final transactionDates = _getTransactionDates(db);
+    final dayTransactions = _getTransactionsForDate(db, _selectedDate);
+
+    return Column(
+      children: [
+        TableCalendar(
+          firstDay: DateTime(2020),
+          lastDay: DateTime.now().add(const Duration(days: 365)),
+          focusedDay: _focusedDate,
+          selectedDayPredicate: (day) => isSameDay(_selectedDate, day),
+          calendarFormat: _calendarFormat,
+          onFormatChanged: (format) =>
+              setState(() => _calendarFormat = format),
+          onDaySelected: (selectedDay, focusedDay) {
+            setState(() {
+              _selectedDate = selectedDay;
+              _focusedDate = focusedDay;
+            });
+          },
+          eventLoader: (day) => transactionDates.contains(day) ? [1] : [],
+          calendarStyle: CalendarStyle(
+            todayDecoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary,
+              shape: BoxShape.circle,
+            ),
+            selectedDecoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.secondary,
+              shape: BoxShape.circle,
+            ),
+            markerDecoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.tertiary,
+              shape: BoxShape.circle,
+            ),
+          ),
+          headerStyle: const HeaderStyle(
+            formatButtonVisible: true,
+            titleCentered: true,
+          ),
+        ),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                DateFormat('EEEE, MMM d').format(_selectedDate),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(
+                'Net: ${formatAmount(db.getNetBalance())}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ],
+          ),
+        ),
+        if (dayTransactions.isEmpty)
+          const Expanded(
+            child: Center(child: Text('No transactions for this day')),
+          )
+        else
+          Expanded(
+            child: ListView.builder(
+              itemCount: dayTransactions.length,
+              itemBuilder: (context, index) {
+                final txn = dayTransactions[index];
+                final isExpense = txn is Expense;
+                return ListTile(
+                  leading: Icon(
+                    isExpense
+                        ? Icons.arrow_upward
+                        : Icons.arrow_downward,
+                    color: isExpense ? Colors.red : Colors.green,
+                  ),
+                  title: Text(txn.name),
+                  subtitle: Text(
+                    txn.category.isNotEmpty ? txn.category : '',
+                  ),
+                  trailing: Text(
+                    '${isExpense ? '-' : '+'}${formatAmount((txn.amount as double).abs())}',
+                    style: TextStyle(
+                      color: isExpense ? Colors.red : Colors.green,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
     );
   }
 }

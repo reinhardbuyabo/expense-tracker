@@ -41,14 +41,14 @@
 
 ### Branch: `feature/drawer-menu`
 
-- [ ] Add `Drawer` with navigation items:
+- [x] Add `Drawer` with navigation items:
   - Dashboard (calendar view)
   - All Transactions (flat list, filterable)
   - Monthly Summary (bar graph)
   - Add Expense
   - Add Income
-- [ ] Implement page switching via state or navigation
-- [ ] Highlight active page in drawer
+- [x] Implement page switching via state or navigation
+- [x] Highlight active page in drawer
 
 ---
 
