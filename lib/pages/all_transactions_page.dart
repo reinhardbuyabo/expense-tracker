@@ -7,8 +7,32 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-class AllTransactionsPage extends StatelessWidget {
+class AllTransactionsPage extends StatefulWidget {
   const AllTransactionsPage({super.key});
+
+  @override
+  State<AllTransactionsPage> createState() => _AllTransactionsPageState();
+}
+
+class _AllTransactionsPageState extends State<AllTransactionsPage> {
+  DateTime _selectedMonth = DateTime.now();
+
+  void _previousMonth() {
+    setState(() {
+      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month - 1);
+    });
+  }
+
+  void _nextMonth() {
+    setState(() {
+      _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1);
+    });
+  }
+
+  bool _isInSelectedMonth(dynamic txn) {
+    final d = txn.date as DateTime;
+    return d.year == _selectedMonth.year && d.month == _selectedMonth.month;
+  }
 
   void _editExpense(BuildContext context, Expense expense) {
     final nameCtrl = TextEditingController(text: expense.name);
@@ -179,63 +203,94 @@ class AllTransactionsPage extends StatelessWidget {
         final allExpenses = db.allExpenses;
         final allIncomes = db.allIncomes;
 
-        if (allExpenses.isEmpty && allIncomes.isEmpty) {
-          return const Center(child: Text('No transactions yet'));
-        }
-
-        final transactions = <dynamic>[
+        final combined = <dynamic>[
           ...allExpenses,
           ...allIncomes,
         ]..sort((a, b) => (b as dynamic).date.compareTo((a as dynamic).date));
 
-        return ListView.builder(
-          itemCount: transactions.length,
-          itemBuilder: (context, index) {
-            final txn = transactions[index];
-            final isExpense = txn is Expense;
-            return Slidable(
-              endActionPane: ActionPane(
-                motion: const StretchMotion(),
+        final filtered = combined.where(_isInSelectedMonth).toList();
+
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  SlidableAction(
-                    onPressed: (_) => isExpense
-                        ? _editExpense(context, txn)
-                        : _editIncome(context, txn),
-                    icon: Icons.settings,
-                    backgroundColor: Colors.grey,
-                    foregroundColor: Colors.white,
-                    borderRadius: BorderRadius.circular(4),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: _previousMonth,
                   ),
-                  SlidableAction(
-                    onPressed: (_) => isExpense
-                        ? _deleteExpense(context, txn)
-                        : _deleteIncome(context, txn),
-                    icon: Icons.delete,
-                    backgroundColor: Colors.red,
-                    foregroundColor: Colors.white,
-                    borderRadius: BorderRadius.circular(4),
+                  Text(
+                    DateFormat('MMMM yyyy').format(_selectedMonth),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: _nextMonth,
                   ),
                 ],
               ),
-              child: ListTile(
-                leading: Icon(
-                  isExpense ? Icons.arrow_upward : Icons.arrow_downward,
-                  color: isExpense ? Colors.red : Colors.green,
-                ),
-                title: Text(txn.name),
-                subtitle: Text(
-                  '${DateFormat('MMM d, yyyy').format(txn.date)}${txn.category.isNotEmpty ? ' · ${txn.category}' : ''}',
-                ),
-                trailing: Text(
-                  '${isExpense ? '-' : '+'}${formatAmount((txn.amount as double).abs())}',
-                  style: TextStyle(
-                    color: isExpense ? Colors.red : Colors.green,
-                    fontWeight: FontWeight.bold,
-                  ),
+            ),
+            if (filtered.isEmpty)
+              const Expanded(
+                child: Center(child: Text('No transactions this month')),
+              )
+            else
+              Expanded(
+                child: ListView.builder(
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final txn = filtered[index];
+                    final isExpense = txn is Expense;
+                    return Slidable(
+                      endActionPane: ActionPane(
+                        motion: const StretchMotion(),
+                        children: [
+                          SlidableAction(
+                            onPressed: (_) => isExpense
+                                ? _editExpense(context, txn)
+                                : _editIncome(context, txn),
+                            icon: Icons.settings,
+                            backgroundColor: Colors.grey,
+                            foregroundColor: Colors.white,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          SlidableAction(
+                            onPressed: (_) => isExpense
+                                ? _deleteExpense(context, txn)
+                                : _deleteIncome(context, txn),
+                            icon: Icons.delete,
+                            backgroundColor: Colors.red,
+                            foregroundColor: Colors.white,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ],
+                      ),
+                      child: ListTile(
+                        leading: Icon(
+                          isExpense
+                              ? Icons.arrow_upward
+                              : Icons.arrow_downward,
+                          color: isExpense ? Colors.red : Colors.green,
+                        ),
+                        title: Text(txn.name),
+                        subtitle: Text(
+                          '${DateFormat('MMM d, yyyy').format(txn.date)}${txn.category.isNotEmpty ? ' · ${txn.category}' : ''}',
+                        ),
+                        trailing: Text(
+                          '${isExpense ? '-' : '+'}${formatAmount((txn.amount as double).abs())}',
+                          style: TextStyle(
+                            color: isExpense ? Colors.red : Colors.green,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
-            );
-          },
+          ],
         );
       },
     );

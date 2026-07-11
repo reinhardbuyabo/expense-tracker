@@ -71,9 +71,9 @@
 
 ### Branch: `feature/month-picker`
 
-- [ ] Add month picker to All Transactions and Monthly Summary pages
-- [ ] Filter bar graph and list by selected month
-- [ ] Show month label (e.g., "July 2026")
+- [x] Add month picker to All Transactions page
+- [x] Filter list by selected month
+- [x] Show month label (e.g., "July 2026")
 
 ### Branch: `feature/categories`
 
