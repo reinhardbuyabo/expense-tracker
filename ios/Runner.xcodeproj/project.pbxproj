@@ -152,7 +152,6 @@
 				7CE7ECC72AACD5A58C009268 /* Pods-RunnerTests.release.xcconfig */,
 				2C72ACB3DCB0FF3FBBD48E4B /* Pods-RunnerTests.profile.xcconfig */,
 			);
-			name = Pods;
 			path = Pods;
 			sourceTree = "<group>";
 		};
