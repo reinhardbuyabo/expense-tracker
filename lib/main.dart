@@ -6,11 +6,10 @@ import 'pages/home_page.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // initialize  db
-  await ExpenseDatabase.initialize();
+  await FinanceDatabase.initialize();
   runApp(
     ChangeNotifierProvider(
-      create: (context) => ExpenseDatabase(),
+      create: (context) => FinanceDatabase(),
       child: const MyApp(),
     ),
   );

@@ -19,11 +19,11 @@
 
 ### Branch: `feature/finance-database`
 
-- [ ] Refactor `ExpenseDatabase` → `FinanceDatabase` (handles both Expense & Income)
-- [ ] Add income CRUD methods (create, read, update, delete)
-- [ ] Add `calculateMonthlyIncomeTotals()` and `calculateMonthlyExpenseTotals()`
-- [ ] Add net balance getter
-- [ ] Update provider in `main.dart`
+- [x] Refactor `ExpenseDatabase` → `FinanceDatabase` (handles both Expense & Income)
+- [x] Add income CRUD methods (create, read, update, delete)
+- [x] Add `calculateMonthlyIncomeTotals()` and `calculateMonthlyExpenseTotals()`
+- [x] Add net balance getter
+- [x] Update provider in `main.dart`
 - [ ] Write basic unit tests for CRUD operations
 
 ---

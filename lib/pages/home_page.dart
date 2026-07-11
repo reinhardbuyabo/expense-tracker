@@ -24,7 +24,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     // read db on initial startup
-    Provider.of<ExpenseDatabase>(context, listen: false).readExpenses();
+    Provider.of<FinanceDatabase>(context, listen: false).readExpenses();
     // load futures
     refreshGraphData();
     super.initState();
@@ -32,7 +32,7 @@ class _HomePageState extends State<HomePage> {
 
   // refresh graph data
   void refreshGraphData() {
-    _monthlyTotalsFuture = Provider.of<ExpenseDatabase>(
+    _monthlyTotalsFuture = Provider.of<FinanceDatabase>(
       context,
       listen: false,
     ).calculateMonthlyTotals();
@@ -124,7 +124,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ExpenseDatabase>(
+    return Consumer<FinanceDatabase>(
       builder: (context, value, child) {
         // get dates
         int startMonth = value.getStartMonth();
@@ -242,7 +242,7 @@ class _HomePageState extends State<HomePage> {
           );
 
           // save to db
-          await context.read<ExpenseDatabase>().createNewExpense(newExpense);
+          await context.read<FinanceDatabase>().createNewExpense(newExpense);
 
           // refresh Graph Data
           refreshGraphData();
@@ -281,7 +281,7 @@ class _HomePageState extends State<HomePage> {
           int existingId = expense.id;
 
           // save to db
-          await context.read<ExpenseDatabase>().updateExpeense(
+          await context.read<FinanceDatabase>().updateExpeense(
             existingId,
             updatedExpense,
           );
@@ -301,7 +301,7 @@ class _HomePageState extends State<HomePage> {
         Navigator.pop(context);
 
         // delete expense from db
-        await context.read<ExpenseDatabase>().deletedExpense(id);
+        await context.read<FinanceDatabase>().deletedExpense(id);
 
         // refresh graph
         refreshGraphData();
