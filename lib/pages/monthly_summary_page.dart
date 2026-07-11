@@ -57,7 +57,7 @@ class _MonthlySummaryPageState extends State<MonthlySummaryPage> {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: SizedBox(
-              width: 12 * 48.0, // 48px per bar
+              width: 12 * 56.0,
               child: MyBarGraph(monthlySummary: data, barColor: color),
             ),
           ),

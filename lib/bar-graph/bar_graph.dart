@@ -47,6 +47,7 @@ class _MyBarGraphState extends State<MyBarGraph> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
+              reservedSize: 28,
               getTitlesWidget: getBottomTitles,
             ),
           ),
