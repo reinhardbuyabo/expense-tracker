@@ -27,6 +27,11 @@ Expense Tracker is a local-first personal finance application that enables users
 
 ```
                      ┌─────────────────────────────┐
+                     │     Splash Screen            │
+                     │  (3s branded fade-in)        │
+                     └──────────┬──────────────────┘
+                                │
+                     ┌──────────▼──────────────────┐
                      │     Calendar Dashboard       │
                      │  (Default landing page)      │
                      └──────────┬──────────────────┘
@@ -49,6 +54,19 @@ Expense Tracker is a local-first personal finance application that enables users
 ---
 
 ## Use Cases
+
+### UC-00: Launch & Splash
+
+| Element | Detail |
+|---------|--------|
+| **Actor** | All personas |
+| **Precondition** | App installed on device |
+| **Trigger** | User taps the app icon |
+| **Flow** | 1. App icon (expense icon) appears on home screen  
+2. User taps icon → Splash screen loads with branded icon + "Expense Tracker" text  
+3. 600ms fade-in animation plays  
+4. After 3 seconds, auto-navigates to the Calendar Dashboard |
+| **Postcondition** | FinanceDatabase initialised; Dashboard ready with today's date selected |
 
 ### UC-01: Record a Daily Expense
 

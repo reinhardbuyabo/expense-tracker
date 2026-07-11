@@ -4,9 +4,10 @@ A minimal, local-first personal finance tracker built with Flutter. Track income
 
 ## Features
 
+- **Splash screen** — Branded launch with app icon and fade-in animation (3s)
 - **Calendar-first dashboard** — See your transactions at a glance with the default calendar view; current date auto-selected
 - **Dual tracking** — Record both expenses and income with full CRUD
-- **Monthly bar charts** — Visualize spending and earning trends over time
+- **Monthly bar charts** — Visualize spending and earning trends over time (12-month grid, horizontally scrollable)
 - **Month filtering** — Drill into any month's transactions
 - **Categories** — Organise transactions by predefined categories (Food, Transport, Bills, etc.)
 - **Net balance** — Running balance of income minus expenses
@@ -76,7 +77,9 @@ lib/
 │   └── income.g.dart    # Generated
 ├── pages/               # Screen-level widgets
 │   ├── home_page.dart
-│   └── ...
+│   ├── all_transactions_page.dart
+│   ├── monthly_summary_page.dart
+│   └── splash_page.dart
 └── main.dart            # App entry point
 ```
 

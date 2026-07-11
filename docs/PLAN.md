@@ -81,6 +81,15 @@
 - [x] Add category dropdown in add/edit dialogs
 - [x] Show category label on list tiles
 
+### Branch: `feature/fix-bar-graph-labels`
+
+- [x] Show all 12 months (Jan–Dec) in bar graph
+- [x] Replace single-letter labels with full short names
+- [x] Add horizontal scroll to bar graphs
+- [x] Add launcher icons via `flutter_launcher_icons`
+- [x] Create splash screen with fade-in animation
+- [x] Rename app display name to "Expense Tracker" across all platforms
+
 ---
 
 ## Release
