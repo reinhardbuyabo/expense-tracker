@@ -12,10 +12,10 @@
 
 ### Branch: `feature/models`
 
-- [ ] Create `lib/models/income.dart` (Isar collection: name, amount, date, category)
-- [ ] Add `category` field (String) to `lib/models/expense.dart`
-- [ ] Run `dart run build_runner build` to regenerate `.g.dart` files
-- [ ] Create `lib/models/categories.dart` with predefined constants
+- [x] Create `lib/models/income.dart` (Isar collection: name, amount, date, category)
+- [x] Add `category` field (String) to `lib/models/expense.dart`
+- [x] Run `dart run build_runner build` to regenerate `.g.dart` files
+- [x] Create `lib/models/categories.dart` with predefined constants
 
 ### Branch: `feature/finance-database`
 
