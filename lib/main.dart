@@ -1,7 +1,7 @@
 import 'package:expense_tracker/database/expense_database.dart';
+import 'package:expense_tracker/pages/splash_page.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'pages/home_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,7 +23,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData(fontFamily: 'Excalifont'),
-      home: const HomePage(),
+      home: const SplashPage(),
     );
   }
 }

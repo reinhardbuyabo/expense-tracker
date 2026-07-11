@@ -1,5 +1,73 @@
 # Expense Tracker — Architecture
 
+## System Diagram
+
+```mermaid
+flowchart TD
+    subgraph UI["Flutter UI Layer"]
+        CP["Calendar Page\n(table_calendar)"]
+        AL["All Transactions\n(month-filtered list)"]
+        MS["Monthly Summary\n(fl_chart bar graph)"]
+        DR["Drawer Menu\n(navigation)"]
+        DL["Dialogs\n(add / edit / delete)"]
+    end
+
+    subgraph STATE["State Management"]
+        PR["Provider\n(ChangeNotifier)"]
+        FD["FinanceDatabase\n(allExpenses + allIncomes)"]
+    end
+
+    subgraph DB["Persistence"]
+        IS["Isar v3\n(embedded NoSQL)"]
+        SC["Schemas\nExpenseSchema\nIncomeSchema"]
+    end
+
+    subgraph UTIL["Utilities"]
+        HF["Helper Functions\n(formatAmount,\nconvertStringToDouble)"]
+        CT["Constants\n(TransactionCategory)"]
+        GF["Google Fonts\n(Excalifont)"]
+    end
+
+    UI -->|"context.read/watch"| PR
+    PR --> FD
+    FD -->|"write/read"| IS
+    IS --> SC
+    FD -->|"format / calculate"| HF
+    DL -->|"category list"| CT
+    CP --> GF
+    AL --> GF
+    MS --> GF
+```
+
+## Components
+
+| Component | Technology | Responsibility |
+|-----------|-----------|----------------|
+| Calendar Page | `table_calendar` | Date selection, event dots, daily transaction feed |
+| All Transactions | `ListView` + `flutter_slidable` | Flat list with month picker; swipe to edit/delete |
+| Monthly Summary | `fl_chart` | Two horizontal bar graphs (expenses red, income green) |
+| Drawer Menu | Flutter `Drawer` | Page routing (Dashboard, All Tx, Summary); quick-add entry points |
+| Dialogs | Flutter `AlertDialog` + `StatefulBuilder` | Create, edit, delete modals with category dropdown |
+| FinanceDatabase | `ChangeNotifier` | Dual-collection CRUD, monthly aggregation, net balance |
+| Isar v3 | Embedded NoSQL | On-device persistence; no network; no setup |
+| Excalifont | OTF font asset | Hand-drawn aesthetic; set via `ThemeData.fontFamily` |
+
+## Functional Data Flow
+
+```
+User Action (tap/swipe)
+    → Provider rebuilds (notifyListeners)
+    → FinanceDatabase (CRUD)
+        → Isar writeTxn / query
+    → Re-read from DB
+    → notifyListeners
+    → UI rebuilds via Consumer
+```
+
+---
+
+## Tech Stack
+
 ## Tech Stack
 
 | Layer | Choice |
