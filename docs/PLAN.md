@@ -56,10 +56,10 @@
 
 ### Branch: `feature/excalifont`
 
-- [ ] Download Excalifont `.ttf` from [excalidraw.com/excalifont](https://plus.excalidraw.com/excalifont)
-- [ ] Place in `assets/fonts/`
-- [ ] Register in `pubspec.yaml` under `fonts:`
-- [ ] Set `fontFamily: 'Excalifont'` in `ThemeData`
+- [x] Download Excalifont `.ttf`
+- [x] Place in `assets/fonts/`
+- [x] Register in `pubspec.yaml` under `fonts:`
+- [x] Set `fontFamily: 'Excalifont'` in `ThemeData`
 
 ### Branch: `feature/income-ui`
 
