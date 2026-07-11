@@ -5,6 +5,7 @@ import 'package:expense_tracker/models/income.dart';
 import 'package:expense_tracker/pages/all_transactions_page.dart';
 import 'package:expense_tracker/pages/monthly_summary_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -163,6 +164,174 @@ class _HomePageState extends State<HomePage> {
               }
             },
             child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openEditExpenseDialog(Expense expense) {
+    _nameController.text = expense.name;
+    _amountController.text = expense.amount.toString();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Expense'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(hintText: 'Name'),
+            ),
+            TextField(
+              controller: _amountController,
+              decoration: const InputDecoration(hintText: 'Amount'),
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              _nameController.clear();
+              _amountController.clear();
+              Navigator.pop(ctx);
+            },
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              if (_nameController.text.isNotEmpty ||
+                  _amountController.text.isNotEmpty) {
+                Navigator.pop(ctx);
+                final updated = Expense(
+                  name: _nameController.text.isNotEmpty
+                      ? _nameController.text
+                      : expense.name,
+                  amount: _amountController.text.isNotEmpty
+                      ? convertStringToDouble(_amountController.text)
+                      : expense.amount,
+                  date: expense.date,
+                  category: expense.category,
+                );
+                await context
+                    .read<FinanceDatabase>()
+                    .updateExpense(expense.id, updated);
+                _nameController.clear();
+                _amountController.clear();
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openEditIncomeDialog(Income income) {
+    _nameController.text = income.name;
+    _amountController.text = income.amount.toString();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Income'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(hintText: 'Name'),
+            ),
+            TextField(
+              controller: _amountController,
+              decoration: const InputDecoration(hintText: 'Amount'),
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              _nameController.clear();
+              _amountController.clear();
+              Navigator.pop(ctx);
+            },
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              if (_nameController.text.isNotEmpty ||
+                  _amountController.text.isNotEmpty) {
+                Navigator.pop(ctx);
+                final updated = Income(
+                  name: _nameController.text.isNotEmpty
+                      ? _nameController.text
+                      : income.name,
+                  amount: _amountController.text.isNotEmpty
+                      ? convertStringToDouble(_amountController.text)
+                      : income.amount,
+                  date: income.date,
+                  category: income.category,
+                );
+                await context
+                    .read<FinanceDatabase>()
+                    .updateIncome(income.id, updated);
+                _nameController.clear();
+                _amountController.clear();
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openDeleteExpenseDialog(Expense expense) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Expense?'),
+        content: Text('Delete "${expense.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await context
+                  .read<FinanceDatabase>()
+                  .deleteExpense(expense.id);
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openDeleteIncomeDialog(Income income) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Income?'),
+        content: Text('Delete "${income.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await context
+                  .read<FinanceDatabase>()
+                  .deleteIncome(income.id);
+            },
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -348,22 +517,47 @@ class _HomePageState extends State<HomePage> {
               itemBuilder: (context, index) {
                 final txn = dayTransactions[index];
                 final isExpense = txn is Expense;
-                return ListTile(
-                  leading: Icon(
-                    isExpense
-                        ? Icons.arrow_upward
-                        : Icons.arrow_downward,
-                    color: isExpense ? Colors.red : Colors.green,
+                return Slidable(
+                  endActionPane: ActionPane(
+                    motion: const StretchMotion(),
+                    children: [
+                      SlidableAction(
+                        onPressed: (_) => isExpense
+                            ? _openEditExpenseDialog(txn)
+                            : _openEditIncomeDialog(txn),
+                        icon: Icons.settings,
+                        backgroundColor: Colors.grey,
+                        foregroundColor: Colors.white,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      SlidableAction(
+                        onPressed: (_) => isExpense
+                            ? _openDeleteExpenseDialog(txn)
+                            : _openDeleteIncomeDialog(txn),
+                        icon: Icons.delete,
+                        backgroundColor: Colors.red,
+                        foregroundColor: Colors.white,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ],
                   ),
-                  title: Text(txn.name),
-                  subtitle: Text(
-                    txn.category.isNotEmpty ? txn.category : '',
-                  ),
-                  trailing: Text(
-                    '${isExpense ? '-' : '+'}${formatAmount((txn.amount as double).abs())}',
-                    style: TextStyle(
+                  child: ListTile(
+                    leading: Icon(
+                      isExpense
+                          ? Icons.arrow_upward
+                          : Icons.arrow_downward,
                       color: isExpense ? Colors.red : Colors.green,
-                      fontWeight: FontWeight.bold,
+                    ),
+                    title: Text(txn.name),
+                    subtitle: Text(
+                      txn.category.isNotEmpty ? txn.category : '',
+                    ),
+                    trailing: Text(
+                      '${isExpense ? '-' : '+'}${formatAmount((txn.amount as double).abs())}',
+                      style: TextStyle(
+                        color: isExpense ? Colors.red : Colors.green,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 );

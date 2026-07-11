@@ -63,10 +63,11 @@
 
 ### Branch: `feature/income-ui`
 
-- [ ] Add income add/edit/delete dialogs
-- [ ] Color-code list tiles: green for income, red for expense
-- [ ] Add FAB or drawer option for "Add Income"
-- [ ] Show net balance header on Dashboard
+- [x] Add income add/edit/delete dialogs
+- [x] Color-code list tiles: green for income, red for expense
+- [x] Add drawer option for "Add Income"
+- [x] Show net balance header on Dashboard
+- [x] Add Slidable edit/delete actions on all transaction lists
 
 ### Branch: `feature/month-picker`
 
