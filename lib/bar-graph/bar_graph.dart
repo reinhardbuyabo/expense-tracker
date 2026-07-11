@@ -4,12 +4,10 @@ import 'package:flutter/material.dart';
 
 class MyBarGraph extends StatefulWidget {
   final List<double> monthlySummary; // [25, 500, 12000, ...]
-  final int startMonth; // 0 Jan, 1 Feb
   final Color barColor;
   const MyBarGraph({
     super.key,
     required this.monthlySummary,
-    required this.startMonth,
     this.barColor = Colors.blue,
   });
 
@@ -66,6 +64,21 @@ class _MyBarGraphState extends State<MyBarGraph> {
   }
 }
 
+const _monthLabels = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
 Widget getBottomTitles(double value, TitleMeta meta) {
   const textStyle = TextStyle(
     color: Colors.grey,
@@ -73,51 +86,8 @@ Widget getBottomTitles(double value, TitleMeta meta) {
     fontSize: 14,
   );
 
-  String text;
-  switch (value.toInt() % 12) {
-    case 0:
-      text = 'J';
-      break;
-    case 1:
-      text = 'F';
-      break;
-    case 2:
-      text = 'M';
-      break;
-    case 3:
-      text = 'A';
-      break;
-    case 4:
-      text = 'M';
-      break;
-    case 5:
-      text = 'J';
-      break;
-    case 6:
-      text = 'J';
-      break;
-    case 7:
-      text = 'A';
-      break;
-    case 8:
-      text = 'S';
-      break;
-    case 9:
-      text = 'O';
-      break;
-    case 10:
-      text = 'N';
-      break;
-    case 11:
-      text = 'D';
-      break;
-    default:
-      text = '';
-      break;
-  }
-
   return SideTitleWidget(
     meta: meta,
-    child: Text(text, style: textStyle),
+    child: Text(_monthLabels[value.toInt() % 12], style: textStyle),
   );
 }

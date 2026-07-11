@@ -65,8 +65,9 @@ class _AllTransactionsPageState extends State<AllTransactionsPage> {
                 items: TransactionCategory.expenseCategories
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
-                onChanged: (v) =>
-                    setDialogState(() => selectedCategory = v ?? selectedCategory),
+                onChanged: (v) => setDialogState(
+                  () => selectedCategory = v ?? selectedCategory,
+                ),
                 decoration: const InputDecoration(labelText: 'Category'),
               ),
             ],
@@ -85,16 +86,19 @@ class _AllTransactionsPageState extends State<AllTransactionsPage> {
                 if (nameCtrl.text.isNotEmpty || amtCtrl.text.isNotEmpty) {
                   Navigator.pop(ctx);
                   final updated = Expense(
-                    name: nameCtrl.text.isNotEmpty ? nameCtrl.text : expense.name,
+                    name: nameCtrl.text.isNotEmpty
+                        ? nameCtrl.text
+                        : expense.name,
                     amount: amtCtrl.text.isNotEmpty
                         ? convertStringToDouble(amtCtrl.text)
                         : expense.amount,
                     date: expense.date,
                     category: selectedCategory,
                   );
-                  await context
-                      .read<FinanceDatabase>()
-                      .updateExpense(expense.id, updated);
+                  await context.read<FinanceDatabase>().updateExpense(
+                    expense.id,
+                    updated,
+                  );
                 }
                 nameCtrl.dispose();
                 amtCtrl.dispose();
@@ -137,8 +141,9 @@ class _AllTransactionsPageState extends State<AllTransactionsPage> {
                 items: TransactionCategory.incomeCategories
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
-                onChanged: (v) =>
-                    setDialogState(() => selectedCategory = v ?? selectedCategory),
+                onChanged: (v) => setDialogState(
+                  () => selectedCategory = v ?? selectedCategory,
+                ),
                 decoration: const InputDecoration(labelText: 'Category'),
               ),
             ],
@@ -157,16 +162,19 @@ class _AllTransactionsPageState extends State<AllTransactionsPage> {
                 if (nameCtrl.text.isNotEmpty || amtCtrl.text.isNotEmpty) {
                   Navigator.pop(ctx);
                   final updated = Income(
-                    name: nameCtrl.text.isNotEmpty ? nameCtrl.text : income.name,
+                    name: nameCtrl.text.isNotEmpty
+                        ? nameCtrl.text
+                        : income.name,
                     amount: amtCtrl.text.isNotEmpty
                         ? convertStringToDouble(amtCtrl.text)
                         : income.amount,
                     date: income.date,
                     category: selectedCategory,
                   );
-                  await context
-                      .read<FinanceDatabase>()
-                      .updateIncome(income.id, updated);
+                  await context.read<FinanceDatabase>().updateIncome(
+                    income.id,
+                    updated,
+                  );
                 }
                 nameCtrl.dispose();
                 amtCtrl.dispose();
@@ -193,9 +201,7 @@ class _AllTransactionsPageState extends State<AllTransactionsPage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              await context
-                  .read<FinanceDatabase>()
-                  .deleteExpense(expense.id);
+              await context.read<FinanceDatabase>().deleteExpense(expense.id);
             },
             child: const Text('Delete'),
           ),
@@ -218,9 +224,7 @@ class _AllTransactionsPageState extends State<AllTransactionsPage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              await context
-                  .read<FinanceDatabase>()
-                  .deleteIncome(income.id);
+              await context.read<FinanceDatabase>().deleteIncome(income.id);
             },
             child: const Text('Delete'),
           ),
@@ -236,10 +240,8 @@ class _AllTransactionsPageState extends State<AllTransactionsPage> {
         final allExpenses = db.allExpenses;
         final allIncomes = db.allIncomes;
 
-        final combined = <dynamic>[
-          ...allExpenses,
-          ...allIncomes,
-        ]..sort((a, b) => (b as dynamic).date.compareTo((a as dynamic).date));
+        final combined = <dynamic>[...allExpenses, ...allIncomes]
+          ..sort((a, b) => (b as dynamic).date.compareTo((a as dynamic).date));
 
         final filtered = combined.where(_isInSelectedMonth).toList();
 
@@ -302,9 +304,7 @@ class _AllTransactionsPageState extends State<AllTransactionsPage> {
                       ),
                       child: ListTile(
                         leading: Icon(
-                          isExpense
-                              ? Icons.arrow_upward
-                              : Icons.arrow_downward,
+                          isExpense ? Icons.arrow_upward : Icons.arrow_downward,
                           color: isExpense ? Colors.red : Colors.green,
                         ),
                         title: Text(txn.name),

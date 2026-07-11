@@ -22,9 +22,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        fontFamily: 'Excalifont',
-      ),
+      theme: ThemeData(fontFamily: 'Excalifont'),
       home: const HomePage(),
     );
   }

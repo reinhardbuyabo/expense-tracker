@@ -107,8 +107,9 @@ class _HomePageState extends State<HomePage> {
                 items: TransactionCategory.expenseCategories
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
-                onChanged: (v) =>
-                    setDialogState(() => selectedCategory = v ?? selectedCategory),
+                onChanged: (v) => setDialogState(
+                  () => selectedCategory = v ?? selectedCategory,
+                ),
                 decoration: const InputDecoration(labelText: 'Category'),
               ),
             ],
@@ -168,8 +169,9 @@ class _HomePageState extends State<HomePage> {
                 items: TransactionCategory.incomeCategories
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
-                onChanged: (v) =>
-                    setDialogState(() => selectedCategory = v ?? selectedCategory),
+                onChanged: (v) => setDialogState(
+                  () => selectedCategory = v ?? selectedCategory,
+                ),
                 decoration: const InputDecoration(labelText: 'Category'),
               ),
             ],
@@ -231,8 +233,9 @@ class _HomePageState extends State<HomePage> {
                 items: TransactionCategory.expenseCategories
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
-                onChanged: (v) =>
-                    setDialogState(() => selectedCategory = v ?? selectedCategory),
+                onChanged: (v) => setDialogState(
+                  () => selectedCategory = v ?? selectedCategory,
+                ),
                 decoration: const InputDecoration(labelText: 'Category'),
               ),
             ],
@@ -261,9 +264,10 @@ class _HomePageState extends State<HomePage> {
                     date: expense.date,
                     category: selectedCategory,
                   );
-                  await context
-                      .read<FinanceDatabase>()
-                      .updateExpense(expense.id, updated);
+                  await context.read<FinanceDatabase>().updateExpense(
+                    expense.id,
+                    updated,
+                  );
                   _nameController.clear();
                   _amountController.clear();
                 }
@@ -306,8 +310,9 @@ class _HomePageState extends State<HomePage> {
                 items: TransactionCategory.incomeCategories
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
-                onChanged: (v) =>
-                    setDialogState(() => selectedCategory = v ?? selectedCategory),
+                onChanged: (v) => setDialogState(
+                  () => selectedCategory = v ?? selectedCategory,
+                ),
                 decoration: const InputDecoration(labelText: 'Category'),
               ),
             ],
@@ -336,9 +341,10 @@ class _HomePageState extends State<HomePage> {
                     date: income.date,
                     category: selectedCategory,
                   );
-                  await context
-                      .read<FinanceDatabase>()
-                      .updateIncome(income.id, updated);
+                  await context.read<FinanceDatabase>().updateIncome(
+                    income.id,
+                    updated,
+                  );
                   _nameController.clear();
                   _amountController.clear();
                 }
@@ -365,9 +371,7 @@ class _HomePageState extends State<HomePage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              await context
-                  .read<FinanceDatabase>()
-                  .deleteExpense(expense.id);
+              await context.read<FinanceDatabase>().deleteExpense(expense.id);
             },
             child: const Text('Delete'),
           ),
@@ -390,9 +394,7 @@ class _HomePageState extends State<HomePage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              await context
-                  .read<FinanceDatabase>()
-                  .deleteIncome(income.id);
+              await context.read<FinanceDatabase>().deleteIncome(income.id);
             },
             child: const Text('Delete'),
           ),
@@ -466,7 +468,10 @@ class _HomePageState extends State<HomePage> {
                 ),
                 const Divider(),
                 ListTile(
-                  leading: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                  leading: const Icon(
+                    Icons.remove_circle_outline,
+                    color: Colors.red,
+                  ),
                   title: const Text('Add Expense'),
                   onTap: () {
                     Navigator.pop(context);
@@ -474,7 +479,10 @@ class _HomePageState extends State<HomePage> {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.add_circle_outline, color: Colors.green),
+                  leading: const Icon(
+                    Icons.add_circle_outline,
+                    color: Colors.green,
+                  ),
                   title: const Text('Add Income'),
                   onTap: () {
                     Navigator.pop(context);
@@ -524,8 +532,7 @@ class _HomePageState extends State<HomePage> {
           focusedDay: _focusedDate,
           selectedDayPredicate: (day) => isSameDay(_selectedDate, day),
           calendarFormat: _calendarFormat,
-          onFormatChanged: (format) =>
-              setState(() => _calendarFormat = format),
+          onFormatChanged: (format) => setState(() => _calendarFormat = format),
           onDaySelected: (selectedDay, focusedDay) {
             setState(() {
               _selectedDate = selectedDay;
@@ -606,15 +613,11 @@ class _HomePageState extends State<HomePage> {
                   ),
                   child: ListTile(
                     leading: Icon(
-                      isExpense
-                          ? Icons.arrow_upward
-                          : Icons.arrow_downward,
+                      isExpense ? Icons.arrow_upward : Icons.arrow_downward,
                       color: isExpense ? Colors.red : Colors.green,
                     ),
                     title: Text(txn.name),
-                    subtitle: Text(
-                      txn.category.isNotEmpty ? txn.category : '',
-                    ),
+                    subtitle: Text(txn.category.isNotEmpty ? txn.category : ''),
                     trailing: Text(
                       '${isExpense ? '-' : '+'}${formatAmount((txn.amount as double).abs())}',
                       style: TextStyle(

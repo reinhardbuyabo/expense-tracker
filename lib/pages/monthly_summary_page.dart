@@ -1,6 +1,5 @@
 import 'package:expense_tracker/bar-graph/bar_graph.dart';
 import 'package:expense_tracker/database/expense_database.dart';
-import 'package:expense_tracker/helper/helper_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -29,13 +28,8 @@ class _MonthlySummaryPageState extends State<MonthlySummaryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final db = context.watch<FinanceDatabase>();
-    final startMonth = db.getStartMonth();
-    final startYear = db.getStartYear();
     final now = DateTime.now();
-    final monthCount = calculateMonthcount(
-      startYear, startMonth, now.year, now.month,
-    );
+    final currentYear = now.year;
 
     return FutureBuilder(
       future: Future.wait([_expenseTotalsFuture!, _incomeTotalsFuture!]),
@@ -51,22 +45,22 @@ class _MonthlySummaryPageState extends State<MonthlySummaryPage> {
             ? Map<int, double>.from(snapshot.data![1])
             : <int, double>{};
 
-        final expenseSummary = List.generate(
-          monthCount, (i) {
-            final month = startMonth + i;
-            final year = startYear + (month - 1) ~/ 12;
-            final m = ((month - 1) % 12) + 1;
-            return expenseTotals[year * 12 + m] ?? 0.0;
-          },
-        );
+        // 12 bars, one per month of the current year
+        List<double> summary(Map<int, double> totals) =>
+            List.generate(12, (i) => totals[currentYear * 12 + (i + 1)] ?? 0.0);
 
-        final incomeSummary = List.generate(
-          monthCount, (i) {
-            final month = startMonth + i;
-            final year = startYear + (month - 1) ~/ 12;
-            final m = ((month - 1) % 12) + 1;
-            return incomeTotals[year * 12 + m] ?? 0.0;
-          },
+        final expenseSummary = summary(expenseTotals);
+        final incomeSummary = summary(incomeTotals);
+
+        Widget barGraph(List<double> data, Color color) => SizedBox(
+          height: 150,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: 12 * 48.0, // 48px per bar
+              child: MyBarGraph(monthlySummary: data, barColor: color),
+            ),
+          ),
         );
 
         return Padding(
@@ -75,32 +69,18 @@ class _MonthlySummaryPageState extends State<MonthlySummaryPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Expenses',
+                'Expenses — $currentYear',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              SizedBox(
-                height: 150,
-                child: MyBarGraph(
-                  monthlySummary: expenseSummary,
-                  startMonth: startMonth,
-                  barColor: Colors.red,
-                ),
-              ),
+              barGraph(expenseSummary, Colors.red),
               const SizedBox(height: 24),
               Text(
-                'Income',
+                'Income — $currentYear',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              SizedBox(
-                height: 150,
-                child: MyBarGraph(
-                  monthlySummary: incomeSummary,
-                  startMonth: startMonth,
-                  barColor: Colors.green,
-                ),
-              ),
+              barGraph(incomeSummary, Colors.green),
             ],
           ),
         );

@@ -12,10 +12,7 @@ class FinanceDatabase extends ChangeNotifier {
   // INITIALIZE DB
   static Future<void> initialize() async {
     final dir = await getApplicationDocumentsDirectory();
-    isar = await Isar.open(
-      [ExpenseSchema, IncomeSchema],
-      directory: dir.path,
-    );
+    isar = await Isar.open([ExpenseSchema, IncomeSchema], directory: dir.path);
   }
 
   // GETTERS
@@ -109,13 +106,9 @@ class FinanceDatabase extends ChangeNotifier {
   DateTime? get earliestDate {
     final dates = [
       if (_allExpenses.isNotEmpty)
-        _allExpenses.map((e) => e.date).reduce(
-              (a, b) => a.isBefore(b) ? a : b,
-            ),
+        _allExpenses.map((e) => e.date).reduce((a, b) => a.isBefore(b) ? a : b),
       if (_allIncomes.isNotEmpty)
-        _allIncomes.map((e) => e.date).reduce(
-              (a, b) => a.isBefore(b) ? a : b,
-            ),
+        _allIncomes.map((e) => e.date).reduce((a, b) => a.isBefore(b) ? a : b),
     ];
     if (dates.isEmpty) return null;
     return dates.reduce((a, b) => a.isBefore(b) ? a : b);
