@@ -1,5 +1,6 @@
 import 'package:expense_tracker/database/expense_database.dart';
 import 'package:expense_tracker/helper/helper_functions.dart';
+import 'package:expense_tracker/models/categories.dart';
 import 'package:expense_tracker/models/expense.dart';
 import 'package:expense_tracker/models/income.dart';
 import 'package:expense_tracker/pages/all_transactions_page.dart';
@@ -81,45 +82,60 @@ class _HomePageState extends State<HomePage> {
   void _openAddExpenseDialog() {
     _nameController.clear();
     _amountController.clear();
+    String selectedCategory = TransactionCategory.expenseCategories.first;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New Expense'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(hintText: 'Name'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('New Expense'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(hintText: 'Name'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _amountController,
+                decoration: const InputDecoration(hintText: 'Amount'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                items: TransactionCategory.expenseCategories
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) =>
+                    setDialogState(() => selectedCategory = v ?? selectedCategory),
+                decoration: const InputDecoration(labelText: 'Category'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
             ),
-            TextField(
-              controller: _amountController,
-              decoration: const InputDecoration(hintText: 'Amount'),
-              keyboardType: TextInputType.number,
+            TextButton(
+              onPressed: () async {
+                if (_nameController.text.isNotEmpty &&
+                    _amountController.text.isNotEmpty) {
+                  Navigator.pop(ctx);
+                  final expense = Expense(
+                    name: _nameController.text,
+                    amount: convertStringToDouble(_amountController.text),
+                    date: _selectedDate,
+                    category: selectedCategory,
+                  );
+                  await context.read<FinanceDatabase>().createExpense(expense);
+                }
+              },
+              child: const Text('Save'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              if (_nameController.text.isNotEmpty &&
-                  _amountController.text.isNotEmpty) {
-                Navigator.pop(ctx);
-                final expense = Expense(
-                  name: _nameController.text,
-                  amount: convertStringToDouble(_amountController.text),
-                  date: _selectedDate,
-                );
-                await context.read<FinanceDatabase>().createExpense(expense);
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
   }
@@ -127,45 +143,60 @@ class _HomePageState extends State<HomePage> {
   void _openAddIncomeDialog() {
     _nameController.clear();
     _amountController.clear();
+    String selectedCategory = TransactionCategory.incomeCategories.first;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New Income'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(hintText: 'Name'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('New Income'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(hintText: 'Name'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _amountController,
+                decoration: const InputDecoration(hintText: 'Amount'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                items: TransactionCategory.incomeCategories
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) =>
+                    setDialogState(() => selectedCategory = v ?? selectedCategory),
+                decoration: const InputDecoration(labelText: 'Category'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
             ),
-            TextField(
-              controller: _amountController,
-              decoration: const InputDecoration(hintText: 'Amount'),
-              keyboardType: TextInputType.number,
+            TextButton(
+              onPressed: () async {
+                if (_nameController.text.isNotEmpty &&
+                    _amountController.text.isNotEmpty) {
+                  Navigator.pop(ctx);
+                  final income = Income(
+                    name: _nameController.text,
+                    amount: convertStringToDouble(_amountController.text),
+                    date: _selectedDate,
+                    category: selectedCategory,
+                  );
+                  await context.read<FinanceDatabase>().createIncome(income);
+                }
+              },
+              child: const Text('Save'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              if (_nameController.text.isNotEmpty &&
-                  _amountController.text.isNotEmpty) {
-                Navigator.pop(ctx);
-                final income = Income(
-                  name: _nameController.text,
-                  amount: convertStringToDouble(_amountController.text),
-                  date: _selectedDate,
-                );
-                await context.read<FinanceDatabase>().createIncome(income);
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
   }
@@ -173,58 +204,74 @@ class _HomePageState extends State<HomePage> {
   void _openEditExpenseDialog(Expense expense) {
     _nameController.text = expense.name;
     _amountController.text = expense.amount.toString();
+    String selectedCategory = expense.category.isNotEmpty
+        ? expense.category
+        : TransactionCategory.expenseCategories.first;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit Expense'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(hintText: 'Name'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Edit Expense'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(hintText: 'Name'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _amountController,
+                decoration: const InputDecoration(hintText: 'Amount'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                items: TransactionCategory.expenseCategories
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) =>
+                    setDialogState(() => selectedCategory = v ?? selectedCategory),
+                decoration: const InputDecoration(labelText: 'Category'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                _nameController.clear();
+                _amountController.clear();
+                Navigator.pop(ctx);
+              },
+              child: const Text('Cancel'),
             ),
-            TextField(
-              controller: _amountController,
-              decoration: const InputDecoration(hintText: 'Amount'),
-              keyboardType: TextInputType.number,
+            TextButton(
+              onPressed: () async {
+                if (_nameController.text.isNotEmpty ||
+                    _amountController.text.isNotEmpty) {
+                  Navigator.pop(ctx);
+                  final updated = Expense(
+                    name: _nameController.text.isNotEmpty
+                        ? _nameController.text
+                        : expense.name,
+                    amount: _amountController.text.isNotEmpty
+                        ? convertStringToDouble(_amountController.text)
+                        : expense.amount,
+                    date: expense.date,
+                    category: selectedCategory,
+                  );
+                  await context
+                      .read<FinanceDatabase>()
+                      .updateExpense(expense.id, updated);
+                  _nameController.clear();
+                  _amountController.clear();
+                }
+              },
+              child: const Text('Save'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              _nameController.clear();
-              _amountController.clear();
-              Navigator.pop(ctx);
-            },
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              if (_nameController.text.isNotEmpty ||
-                  _amountController.text.isNotEmpty) {
-                Navigator.pop(ctx);
-                final updated = Expense(
-                  name: _nameController.text.isNotEmpty
-                      ? _nameController.text
-                      : expense.name,
-                  amount: _amountController.text.isNotEmpty
-                      ? convertStringToDouble(_amountController.text)
-                      : expense.amount,
-                  date: expense.date,
-                  category: expense.category,
-                );
-                await context
-                    .read<FinanceDatabase>()
-                    .updateExpense(expense.id, updated);
-                _nameController.clear();
-                _amountController.clear();
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
   }
@@ -232,58 +279,74 @@ class _HomePageState extends State<HomePage> {
   void _openEditIncomeDialog(Income income) {
     _nameController.text = income.name;
     _amountController.text = income.amount.toString();
+    String selectedCategory = income.category.isNotEmpty
+        ? income.category
+        : TransactionCategory.incomeCategories.first;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit Income'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(hintText: 'Name'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Edit Income'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(hintText: 'Name'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _amountController,
+                decoration: const InputDecoration(hintText: 'Amount'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                items: TransactionCategory.incomeCategories
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) =>
+                    setDialogState(() => selectedCategory = v ?? selectedCategory),
+                decoration: const InputDecoration(labelText: 'Category'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                _nameController.clear();
+                _amountController.clear();
+                Navigator.pop(ctx);
+              },
+              child: const Text('Cancel'),
             ),
-            TextField(
-              controller: _amountController,
-              decoration: const InputDecoration(hintText: 'Amount'),
-              keyboardType: TextInputType.number,
+            TextButton(
+              onPressed: () async {
+                if (_nameController.text.isNotEmpty ||
+                    _amountController.text.isNotEmpty) {
+                  Navigator.pop(ctx);
+                  final updated = Income(
+                    name: _nameController.text.isNotEmpty
+                        ? _nameController.text
+                        : income.name,
+                    amount: _amountController.text.isNotEmpty
+                        ? convertStringToDouble(_amountController.text)
+                        : income.amount,
+                    date: income.date,
+                    category: selectedCategory,
+                  );
+                  await context
+                      .read<FinanceDatabase>()
+                      .updateIncome(income.id, updated);
+                  _nameController.clear();
+                  _amountController.clear();
+                }
+              },
+              child: const Text('Save'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              _nameController.clear();
-              _amountController.clear();
-              Navigator.pop(ctx);
-            },
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              if (_nameController.text.isNotEmpty ||
-                  _amountController.text.isNotEmpty) {
-                Navigator.pop(ctx);
-                final updated = Income(
-                  name: _nameController.text.isNotEmpty
-                      ? _nameController.text
-                      : income.name,
-                  amount: _amountController.text.isNotEmpty
-                      ? convertStringToDouble(_amountController.text)
-                      : income.amount,
-                  date: income.date,
-                  category: income.category,
-                );
-                await context
-                    .read<FinanceDatabase>()
-                    .updateIncome(income.id, updated);
-                _nameController.clear();
-                _amountController.clear();
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
   }

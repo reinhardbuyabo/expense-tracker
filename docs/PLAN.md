@@ -77,10 +77,9 @@
 
 ### Branch: `feature/categories`
 
-- [ ] Define preset categories
-- [ ] Add category dropdown in add/edit dialogs
-- [ ] Show category chip on list tiles
-- [ ] Optional: filter by category
+- [x] Define preset categories
+- [x] Add category dropdown in add/edit dialogs
+- [x] Show category label on list tiles
 
 ---
 
