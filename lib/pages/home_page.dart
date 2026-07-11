@@ -1,10 +1,10 @@
-import 'package:expense_tracker/bar-graph/bar_graph.dart';
-import 'package:expense_tracker/components/my_list_tile.dart';
 import 'package:expense_tracker/database/expense_database.dart';
 import 'package:expense_tracker/helper/helper_functions.dart';
 import 'package:expense_tracker/models/expense.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:table_calendar/table_calendar.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -14,299 +14,148 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // text controllers
-  TextEditingController nameController = TextEditingController();
-  TextEditingController amountController = TextEditingController();
-
-  // futures to load graph data
-  Future<Map<int, double>>? _monthlyTotalsFuture;
+  DateTime _selectedDate = DateTime.now();
+  DateTime _focusedDate = DateTime.now();
+  CalendarFormat _calendarFormat = CalendarFormat.month;
 
   @override
   void initState() {
-    // read db on initial startup
-    Provider.of<FinanceDatabase>(context, listen: false).readExpenses();
-    // load futures
-    refreshGraphData();
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final db = context.read<FinanceDatabase>();
+      db.readExpenses();
+      db.readIncomes();
+    });
   }
 
-  // refresh graph data
-  void refreshGraphData() {
-    _monthlyTotalsFuture = Provider.of<FinanceDatabase>(
-      context,
-      listen: false,
-    ).calculateMonthlyTotals();
+  Set<DateTime> _getTransactionDates(FinanceDatabase db) {
+    final dates = <DateTime>{};
+    for (final e in db.allExpenses) {
+      dates.add(DateTime(e.date.year, e.date.month, e.date.day));
+    }
+    for (final i in db.allIncomes) {
+      dates.add(DateTime(i.date.year, i.date.month, i.date.day));
+    }
+    return dates;
   }
 
-  // open new expense box
-  void openNewExpenseBox() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text("New Expense"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(hintText: "Name"),
-            ),
+  List<dynamic> _getTransactionsForDate(FinanceDatabase db, DateTime date) {
+    final dayStart = DateTime(date.year, date.month, date.day);
+    final dayEnd = dayStart.add(const Duration(days: 1));
 
-            TextField(
-              controller: amountController,
-              decoration: const InputDecoration(hintText: "Amount"),
-            ),
-          ],
-        ),
-        actions: [
-          // cancel button
-          _cancelButton(),
+    final expenses = db.allExpenses
+        .where((e) => e.date.isAfter(dayStart.subtract(const Duration(seconds: 1))) && e.date.isBefore(dayEnd))
+        .toList();
 
-          // save button
-          _createNewExpenseButton(),
-        ],
-      ),
-    );
-  }
+    final incomes = db.allIncomes
+        .where((i) => i.date.isAfter(dayStart.subtract(const Duration(seconds: 1))) && i.date.isBefore(dayEnd))
+        .toList();
 
-  // open edit box
-  void openEditBox(Expense expense) {
-    // pre-fill existing values into textfields
-    nameController.text = expense.name;
-    amountController.text = expense.amount.toString();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Edit Expense"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(hintText: "Name"),
-            ),
-
-            TextField(
-              controller: amountController,
-              decoration: const InputDecoration(hintText: "Amount"),
-            ),
-          ],
-        ),
-        actions: [
-          // cancel button
-          _cancelButton(),
-
-          // edit button
-          _editExpenseButton(expense),
-        ],
-      ),
-    );
-  }
-
-  void openDeleteBox(Expense expense) {
-    // pre-fill existing values into textfields
-    String existingName = expense.name;
-    String existingAmount = expense.amount.toString();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Delete Expense?"),
-        actions: [
-          // cancel button
-          _cancelButton(),
-
-          // delete button
-          _deleteExpenseButton(expense.id),
-        ],
-      ),
-    );
+    return [...expenses, ...incomes]
+      ..sort((a, b) => (a as dynamic).date.compareTo((b as dynamic).date));
   }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<FinanceDatabase>(
-      builder: (context, value, child) {
-        // get dates
-        int startMonth = value.getStartMonth();
-        int startYear = value.getStartYear();
-        int currentMonth = DateTime.now().month;
-        int currentYear = DateTime.now().year;
+      builder: (context, db, child) {
+        final transactionDates = _getTransactionDates(db);
+        final dayTransactions = _getTransactionsForDate(db, _selectedDate);
 
-        // calculate the number of months since the first month
-        int monthCount = calculateMonthcount(
-          startYear,
-          startMonth,
-          currentYear,
-          currentMonth,
-        );
-
-        // only display the expenses for the current month
-        // return uI
         return Scaffold(
-          floatingActionButton: FloatingActionButton(
-            onPressed: openNewExpenseBox,
-            child: const Icon(Icons.add),
+          appBar: AppBar(
+            title: const Text('Expense Tracker'),
           ),
-          body: SafeArea(
-            child: Column(
-              children: [
-                // Graph UI
-                SizedBox(
-                  height: 250,
-                  child: FutureBuilder(
-                    future: _monthlyTotalsFuture,
-                    builder: (context, snapshot) {
-                      // data is loaded
-                      if (snapshot.connectionState == ConnectionState.done) {
-                        final monthlyTotals = snapshot.data ?? {};
-
-                        // create the list of monthly summary
-                        List<double> monthlySummary = List.generate(
-                          monthCount,
-                          (index) {
-                            int month = startMonth + index;
-                            int year = startYear + (month - 1) ~/ 12;
-                            month = ((month - 1) % 12) + 1;
-                            return monthlyTotals[year * 12 + month] ?? 0.0;
-                          },
-                        );
-                        return MyBarGraph(
-                          monthlySummary: monthlySummary,
-                          startMonth: startMonth,
-                        );
-                      } else {
-                        // loading ...
-                        return const Center(child: Text("Loading..."));
-                      }
-                    },
+          body: Column(
+            children: [
+              TableCalendar(
+                firstDay: DateTime(2020),
+                lastDay: DateTime.now().add(const Duration(days: 365)),
+                focusedDay: _focusedDate,
+                selectedDayPredicate: (day) =>
+                    isSameDay(_selectedDate, day),
+                calendarFormat: _calendarFormat,
+                onFormatChanged: (format) =>
+                    setState(() => _calendarFormat = format),
+                onDaySelected: (selectedDay, focusedDay) {
+                  setState(() {
+                    _selectedDate = selectedDay;
+                    _focusedDate = focusedDay;
+                  });
+                },
+                eventLoader: (day) =>
+                    transactionDates.contains(day) ? [1] : [],
+                calendarStyle: CalendarStyle(
+                  todayDecoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  selectedDecoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.secondary,
+                    shape: BoxShape.circle,
+                  ),
+                  markerDecoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.tertiary,
+                    shape: BoxShape.circle,
                   ),
                 ),
-
-                // Expense List UI
+                headerStyle: const HeaderStyle(
+                  formatButtonVisible: true,
+                  titleCentered: true,
+                ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 16, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      DateFormat('EEEE, MMM d').format(_selectedDate),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      'Net: ${formatAmount(db.getNetBalance())}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ],
+                ),
+              ),
+              if (dayTransactions.isEmpty)
+                const Expanded(
+                  child: Center(child: Text('No transactions for this day')),
+                )
+              else
                 Expanded(
                   child: ListView.builder(
-                    itemCount: value.allExpense.length,
+                    itemCount: dayTransactions.length,
                     itemBuilder: (context, index) {
-                      // get individual expense
-                      Expense individualExpense = value.allExpense[index];
-
-                      // return list title UI
-                      return MyListTile(
-                        title: individualExpense.name,
-                        trailing: formatAmount(individualExpense.amount),
-                        onEditPressed: (context) =>
-                            openEditBox(individualExpense),
-                        onDeletePressed: (context) =>
-                            openDeleteBox(individualExpense),
+                      final txn = dayTransactions[index];
+                      final isExpense = txn is Expense;
+                      final txn2 = txn as dynamic;
+                      return ListTile(
+                        leading: Icon(
+                          isExpense ? Icons.arrow_upward : Icons.arrow_downward,
+                          color: isExpense ? Colors.red : Colors.green,
+                        ),
+                        title: Text(txn2.name),
+                        subtitle: Text(txn2.category.isNotEmpty ? txn2.category : ''),
+                        trailing: Text(
+                          '${isExpense ? '-' : '+'}${formatAmount((txn2.amount as double).abs())}',
+                          style: TextStyle(
+                            color: isExpense ? Colors.red : Colors.green,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       );
                     },
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
         );
       },
-    );
-  }
-
-  // cancel button
-  Widget _cancelButton() {
-    return MaterialButton(
-      onPressed: () {
-        // pop box
-        Navigator.pop(context);
-
-        // clear controllers
-        nameController.clear();
-        amountController.clear();
-      },
-      child: const Text('Cancel'),
-    );
-  }
-
-  // Save button - Create new expense
-  Widget _createNewExpenseButton() {
-    return MaterialButton(
-      onPressed: () async {
-        if (nameController.text.isNotEmpty &&
-            amountController.text.isNotEmpty) {
-          // pop box
-          Navigator.pop(context);
-
-          // create new expense
-          Expense newExpense = Expense(
-            name: nameController.text,
-            amount: convertStringToDouble(amountController.text),
-            date: DateTime.now(),
-          );
-
-          // save to db
-          await context.read<FinanceDatabase>().createNewExpense(newExpense);
-
-          // refresh Graph Data
-          refreshGraphData();
-
-          // clear controllers
-          nameController.clear();
-          amountController.clear();
-        }
-      },
-      child: const Text('Save'),
-    );
-  }
-
-  // Save Button -> Editing an Existing Expense
-  Widget _editExpenseButton(Expense expense) {
-    return MaterialButton(
-      onPressed: () async {
-        // save as long as at least one textfiel has been changed
-        if (nameController.text.isNotEmpty ||
-            amountController.text.isNotEmpty) {
-          // pop box
-          Navigator.pop(context);
-
-          // create a new updated expense
-          Expense updatedExpense = Expense(
-            name: nameController.text.isNotEmpty
-                ? nameController.text
-                : expense.name,
-            amount: amountController.text.isNotEmpty
-                ? convertStringToDouble(amountController.text)
-                : expense.amount,
-            date: DateTime.now(),
-          );
-
-          // old expense id
-          int existingId = expense.id;
-
-          // save to db
-          await context.read<FinanceDatabase>().updateExpeense(
-            existingId,
-            updatedExpense,
-          );
-
-          // refresh graph
-          refreshGraphData();
-        }
-      },
-      child: Text("Edit"),
-    );
-  }
-
-  Widget _deleteExpenseButton(int id) {
-    return MaterialButton(
-      onPressed: () async {
-        // pop box
-        Navigator.pop(context);
-
-        // delete expense from db
-        await context.read<FinanceDatabase>().deletedExpense(id);
-
-        // refresh graph
-        refreshGraphData();
-      },
-      child: const Text("Delete"),
     );
   }
 }

@@ -32,12 +32,12 @@
 
 ### Branch: `feature/calendar-view`
 
-- [ ] Add `table_calendar` dependency to `pubspec.yaml`
-- [ ] Redesign `HomePage`: calendar at top, daily transaction list below
-- [ ] Auto-select current date on load
-- [ ] Mark dates with transactions using event dots
-- [ ] Tapping a date filters the transaction list to that day
-- [ ] Remove old bar-graph-as-default layout
+- [x] Add `table_calendar` dependency to `pubspec.yaml`
+- [x] Redesign `HomePage`: calendar at top, daily transaction list below
+- [x] Auto-select current date on load
+- [x] Mark dates with transactions using event dots
+- [x] Tapping a date filters the transaction list to that day
+- [x] Remove old bar-graph-as-default layout
 
 ### Branch: `feature/drawer-menu`
 
