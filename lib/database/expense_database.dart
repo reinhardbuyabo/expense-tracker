@@ -1,114 +1,140 @@
 import 'package:expense_tracker/models/expense.dart';
+import 'package:expense_tracker/models/income.dart';
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
 import 'package:path_provider/path_provider.dart';
 
-class ExpenseDatabase extends ChangeNotifier {
+class FinanceDatabase extends ChangeNotifier {
   static late Isar isar;
   List<Expense> _allExpenses = [];
-  // SETUP
+  List<Income> _allIncomes = [];
 
   // INITIALIZE DB
   static Future<void> initialize() async {
     final dir = await getApplicationDocumentsDirectory();
-    isar = await Isar.open([ExpenseSchema], directory: dir.path);
+    isar = await Isar.open([ExpenseSchema, IncomeSchema], directory: dir.path);
   }
 
   // GETTERS
+  List<Expense> get allExpenses => _allExpenses;
+  List<Income> get allIncomes => _allIncomes;
+
+  // Backward-compat alias for existing callers
   List<Expense> get allExpense => _allExpenses;
 
-  // OPERATIONS
-  // Create - add a new expense
-  Future<void> createNewExpense(Expense newExpense) async {
-    // add to db
-    await isar.writeTxn(() => isar.expenses.put(newExpense));
+  // --- EXPENSE CRUD ---
 
-    // re-read from db
+  Future<void> createExpense(Expense newExpense) async {
+    await isar.writeTxn(() => isar.expenses.put(newExpense));
     readExpenses();
   }
 
-  // Read - Expenses from db
   Future<void> readExpenses() async {
-    // fetch all existing expenses from db
-    List<Expense> fetchedExpenses = await isar.expenses.where().findAll();
-
-    // give to local expense list
-    _allExpenses.clear();
-    _allExpenses.addAll(fetchedExpenses);
-
-    // update UI
+    final fetched = await isar.expenses.where().findAll();
+    _allExpenses
+      ..clear()
+      ..addAll(fetched);
     notifyListeners();
   }
 
-  // Update - Edit an expense
-  Future<void> updateExpeense(int id, Expense updatedExpense) async {
-    // make sure new expense has same id as existing one
-    updatedExpense.id = id;
-
-    // update in db
-    await isar.writeTxn(() => isar.expenses.put(updatedExpense));
-
-    // re-read from db
+  Future<void> updateExpense(int id, Expense updated) async {
+    updated.id = id;
+    await isar.writeTxn(() => isar.expenses.put(updated));
     await readExpenses();
   }
 
-  // Delete - an expense
-  Future<void> deletedExpense(int id) async {
-    // delete from db
+  Future<void> deleteExpense(int id) async {
     await isar.writeTxn(() => isar.expenses.delete(id));
-
-    // re-read from db
     await readExpenses();
   }
 
-  // HELPER
-  // Calculate total expenses for each month
-  Future<Map<int, double>> calculateMonthlyTotals() async {
-    // ensure the expenses are read from the db
+  // Backward-compat aliases for existing callers
+  Future<void> createNewExpense(Expense e) => createExpense(e);
+  Future<void> updateExpeense(int id, Expense e) => updateExpense(id, e);
+  Future<void> deletedExpense(int id) => deleteExpense(id);
+
+  // --- INCOME CRUD ---
+
+  Future<void> createIncome(Income newIncome) async {
+    await isar.writeTxn(() => isar.incomes.put(newIncome));
+    readIncomes();
+  }
+
+  Future<void> readIncomes() async {
+    final fetched = await isar.incomes.where().findAll();
+    _allIncomes
+      ..clear()
+      ..addAll(fetched);
+    notifyListeners();
+  }
+
+  Future<void> updateIncome(int id, Income updated) async {
+    updated.id = id;
+    await isar.writeTxn(() => isar.incomes.put(updated));
+    await readIncomes();
+  }
+
+  Future<void> deleteIncome(int id) async {
+    await isar.writeTxn(() => isar.incomes.delete(id));
+    await readIncomes();
+  }
+
+  // --- MONTHLY CALCULATIONS ---
+
+  Future<Map<int, double>> calculateMonthlyExpenseTotals() async {
     await readExpenses();
-
-    // create a map to keep track of total expenses per month
-    Map<int, double> monthlyTotals = {};
-
-    // iterate over all expenses
-    for (var expense in _allExpenses) {
-      int year = expense.date.year;
-      int month = expense.date.month;
-      int key = year * 12 + month;
-
-      if (!monthlyTotals.containsKey(key)) {
-        monthlyTotals[key] = 0;
-      }
-
-      monthlyTotals[key] = monthlyTotals[key]! + expense.amount;
-    }
-
-    return monthlyTotals;
+    return _computeMonthlyTotals(_allExpenses);
   }
 
-  // Get Start Month
-  int getStartMonth() {
-    if (_allExpenses.isEmpty) {
-      return DateTime.now()
-          .month; // Default to current month if no expenses are recorded
-    }
-
-    // sort expenses by date to find the earliest
-    _allExpenses.sort((a, b) => a.date.compareTo(b.date));
-
-    return _allExpenses.first.date.month;
+  Future<Map<int, double>> calculateMonthlyIncomeTotals() async {
+    await readIncomes();
+    return _computeMonthlyIncomeTotals(_allIncomes);
   }
 
-  // Get Start Year
-  int getStartYear() {
-    if (_allExpenses.isEmpty) {
-      return DateTime.now()
-          .year; // Default to current year if no expenses are recorded
+  // Backward-compat alias
+  Future<Map<int, double>> calculateMonthlyTotals() =>
+      calculateMonthlyExpenseTotals();
+
+  double getNetBalance() {
+    final totalIncome = _allIncomes.fold<double>(0, (s, i) => s + i.amount);
+    final totalExpense = _allExpenses.fold<double>(0, (s, e) => s + e.amount);
+    return totalIncome - totalExpense;
+  }
+
+  // --- START DATE HELPERS ---
+
+  DateTime? get earliestDate {
+    final dates = [
+      if (_allExpenses.isNotEmpty)
+        _allExpenses.map((e) => e.date).reduce((a, b) => a.isBefore(b) ? a : b),
+      if (_allIncomes.isNotEmpty)
+        _allIncomes.map((e) => e.date).reduce((a, b) => a.isBefore(b) ? a : b),
+    ];
+    if (dates.isEmpty) return null;
+    return dates.reduce((a, b) => a.isBefore(b) ? a : b);
+  }
+
+  int getStartMonth() => earliestDate?.month ?? DateTime.now().month;
+
+  int getStartYear() => earliestDate?.year ?? DateTime.now().year;
+
+  // --- PRIVATE HELPERS ---
+
+  Map<int, double> _computeMonthlyTotals(List<Expense> items) {
+    final totals = <int, double>{};
+    for (final item in items) {
+      final key = item.date.year * 12 + item.date.month;
+      totals[key] = (totals[key] ?? 0) + item.amount;
     }
+    return totals;
+  }
 
-    // sort expenses by date to find the earliest
-    _allExpenses.sort((a, b) => a.date.compareTo(b.date));
-
-    return _allExpenses.first.date.year;
+  Map<int, double> _computeMonthlyIncomeTotals(List<Income> items) {
+    final totals = <int, double>{};
+    for (final item in items) {
+      final key = item.date.year * 12 + item.date.month;
+      totals[key] = (totals[key] ?? 0) + item.amount;
+    }
+    return totals;
   }
 }

@@ -1,10 +1,17 @@
-import 'package:expense_tracker/bar-graph/bar_graph.dart';
-import 'package:expense_tracker/components/my_list_tile.dart';
 import 'package:expense_tracker/database/expense_database.dart';
 import 'package:expense_tracker/helper/helper_functions.dart';
+import 'package:expense_tracker/models/categories.dart';
 import 'package:expense_tracker/models/expense.dart';
+import 'package:expense_tracker/models/income.dart';
+import 'package:expense_tracker/pages/all_transactions_page.dart';
+import 'package:expense_tracker/pages/monthly_summary_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:table_calendar/table_calendar.dart';
+
+enum AppPage { dashboard, allTransactions, monthlySummary }
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -14,109 +21,383 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // text controllers
-  TextEditingController nameController = TextEditingController();
-  TextEditingController amountController = TextEditingController();
+  AppPage _currentPage = AppPage.dashboard;
 
-  // futures to load graph data
-  Future<Map<int, double>>? _monthlyTotalsFuture;
+  DateTime _selectedDate = DateTime.now();
+  DateTime _focusedDate = DateTime.now();
+  CalendarFormat _calendarFormat = CalendarFormat.month;
+
+  // dialog controllers
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _amountController = TextEditingController();
 
   @override
   void initState() {
-    // read db on initial startup
-    Provider.of<ExpenseDatabase>(context, listen: false).readExpenses();
-    // load futures
-    refreshGraphData();
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final db = context.read<FinanceDatabase>();
+      db.readExpenses();
+      db.readIncomes();
+    });
   }
 
-  // refresh graph data
-  void refreshGraphData() {
-    _monthlyTotalsFuture = Provider.of<ExpenseDatabase>(
-      context,
-      listen: false,
-    ).calculateMonthlyTotals();
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _amountController.dispose();
+    super.dispose();
   }
 
-  // open new expense box
-  void openNewExpenseBox() {
+  Set<DateTime> _getTransactionDates(FinanceDatabase db) {
+    final dates = <DateTime>{};
+    for (final e in db.allExpenses) {
+      dates.add(DateTime(e.date.year, e.date.month, e.date.day));
+    }
+    for (final i in db.allIncomes) {
+      dates.add(DateTime(i.date.year, i.date.month, i.date.day));
+    }
+    return dates;
+  }
+
+  List<dynamic> _getTransactionsForDate(FinanceDatabase db, DateTime date) {
+    final dayStart = DateTime(date.year, date.month, date.day);
+    final dayEnd = dayStart.add(const Duration(days: 1));
+
+    final expenses = db.allExpenses.where(
+      (e) =>
+          e.date.isAfter(dayStart.subtract(const Duration(seconds: 1))) &&
+          e.date.isBefore(dayEnd),
+    );
+
+    final incomes = db.allIncomes.where(
+      (i) =>
+          i.date.isAfter(dayStart.subtract(const Duration(seconds: 1))) &&
+          i.date.isBefore(dayEnd),
+    );
+
+    return [...expenses, ...incomes]
+      ..sort((a, b) => (a as dynamic).date.compareTo((b as dynamic).date));
+  }
+
+  void _openAddExpenseDialog() {
+    _nameController.clear();
+    _amountController.clear();
+    String selectedCategory = TransactionCategory.expenseCategories.first;
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text("New Expense"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(hintText: "Name"),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('New Expense'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(hintText: 'Name'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _amountController,
+                decoration: const InputDecoration(hintText: 'Amount'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                items: TransactionCategory.expenseCategories
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) => setDialogState(
+                  () => selectedCategory = v ?? selectedCategory,
+                ),
+                decoration: const InputDecoration(labelText: 'Category'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
             ),
-
-            TextField(
-              controller: amountController,
-              decoration: const InputDecoration(hintText: "Amount"),
+            TextButton(
+              onPressed: () async {
+                if (_nameController.text.isNotEmpty &&
+                    _amountController.text.isNotEmpty) {
+                  Navigator.pop(ctx);
+                  final expense = Expense(
+                    name: _nameController.text,
+                    amount: convertStringToDouble(_amountController.text),
+                    date: _selectedDate,
+                    category: selectedCategory,
+                  );
+                  await context.read<FinanceDatabase>().createExpense(expense);
+                }
+              },
+              child: const Text('Save'),
             ),
           ],
         ),
-        actions: [
-          // cancel button
-          _cancelButton(),
+      ),
+    );
+  }
 
-          // save button
-          _createNewExpenseButton(),
+  void _openAddIncomeDialog() {
+    _nameController.clear();
+    _amountController.clear();
+    String selectedCategory = TransactionCategory.incomeCategories.first;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('New Income'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(hintText: 'Name'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _amountController,
+                decoration: const InputDecoration(hintText: 'Amount'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                items: TransactionCategory.incomeCategories
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) => setDialogState(
+                  () => selectedCategory = v ?? selectedCategory,
+                ),
+                decoration: const InputDecoration(labelText: 'Category'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () async {
+                if (_nameController.text.isNotEmpty &&
+                    _amountController.text.isNotEmpty) {
+                  Navigator.pop(ctx);
+                  final income = Income(
+                    name: _nameController.text,
+                    amount: convertStringToDouble(_amountController.text),
+                    date: _selectedDate,
+                    category: selectedCategory,
+                  );
+                  await context.read<FinanceDatabase>().createIncome(income);
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openEditExpenseDialog(Expense expense) {
+    _nameController.text = expense.name;
+    _amountController.text = expense.amount.toString();
+    String selectedCategory = expense.category.isNotEmpty
+        ? expense.category
+        : TransactionCategory.expenseCategories.first;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Edit Expense'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(hintText: 'Name'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _amountController,
+                decoration: const InputDecoration(hintText: 'Amount'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                items: TransactionCategory.expenseCategories
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) => setDialogState(
+                  () => selectedCategory = v ?? selectedCategory,
+                ),
+                decoration: const InputDecoration(labelText: 'Category'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                _nameController.clear();
+                _amountController.clear();
+                Navigator.pop(ctx);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () async {
+                if (_nameController.text.isNotEmpty ||
+                    _amountController.text.isNotEmpty) {
+                  Navigator.pop(ctx);
+                  final updated = Expense(
+                    name: _nameController.text.isNotEmpty
+                        ? _nameController.text
+                        : expense.name,
+                    amount: _amountController.text.isNotEmpty
+                        ? convertStringToDouble(_amountController.text)
+                        : expense.amount,
+                    date: expense.date,
+                    category: selectedCategory,
+                  );
+                  await context.read<FinanceDatabase>().updateExpense(
+                    expense.id,
+                    updated,
+                  );
+                  _nameController.clear();
+                  _amountController.clear();
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openEditIncomeDialog(Income income) {
+    _nameController.text = income.name;
+    _amountController.text = income.amount.toString();
+    String selectedCategory = income.category.isNotEmpty
+        ? income.category
+        : TransactionCategory.incomeCategories.first;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Edit Income'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(hintText: 'Name'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _amountController,
+                decoration: const InputDecoration(hintText: 'Amount'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                items: TransactionCategory.incomeCategories
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) => setDialogState(
+                  () => selectedCategory = v ?? selectedCategory,
+                ),
+                decoration: const InputDecoration(labelText: 'Category'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                _nameController.clear();
+                _amountController.clear();
+                Navigator.pop(ctx);
+              },
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () async {
+                if (_nameController.text.isNotEmpty ||
+                    _amountController.text.isNotEmpty) {
+                  Navigator.pop(ctx);
+                  final updated = Income(
+                    name: _nameController.text.isNotEmpty
+                        ? _nameController.text
+                        : income.name,
+                    amount: _amountController.text.isNotEmpty
+                        ? convertStringToDouble(_amountController.text)
+                        : income.amount,
+                    date: income.date,
+                    category: selectedCategory,
+                  );
+                  await context.read<FinanceDatabase>().updateIncome(
+                    income.id,
+                    updated,
+                  );
+                  _nameController.clear();
+                  _amountController.clear();
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openDeleteExpenseDialog(Expense expense) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Expense?'),
+        content: Text('Delete "${expense.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await context.read<FinanceDatabase>().deleteExpense(expense.id);
+            },
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
   }
 
-  // open edit box
-  void openEditBox(Expense expense) {
-    // pre-fill existing values into textfields
-    nameController.text = expense.name;
-    amountController.text = expense.amount.toString();
+  void _openDeleteIncomeDialog(Income income) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Edit Expense"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(hintText: "Name"),
-            ),
-
-            TextField(
-              controller: amountController,
-              decoration: const InputDecoration(hintText: "Amount"),
-            ),
-          ],
-        ),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Income?'),
+        content: Text('Delete "${income.name}"?'),
         actions: [
-          // cancel button
-          _cancelButton(),
-
-          // edit button
-          _editExpenseButton(expense),
-        ],
-      ),
-    );
-  }
-
-  void openDeleteBox(Expense expense) {
-    // pre-fill existing values into textfields
-    String existingName = expense.name;
-    String existingAmount = expense.amount.toString();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Delete Expense?"),
-        actions: [
-          // cancel button
-          _cancelButton(),
-
-          // delete button
-          _deleteExpenseButton(expense.id),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await context.read<FinanceDatabase>().deleteIncome(income.id);
+            },
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
@@ -124,189 +405,232 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ExpenseDatabase>(
-      builder: (context, value, child) {
-        // get dates
-        int startMonth = value.getStartMonth();
-        int startYear = value.getStartYear();
-        int currentMonth = DateTime.now().month;
-        int currentYear = DateTime.now().year;
-
-        // calculate the number of months since the first month
-        int monthCount = calculateMonthcount(
-          startYear,
-          startMonth,
-          currentYear,
-          currentMonth,
-        );
-
-        // only display the expenses for the current month
-        // return uI
+    return Consumer<FinanceDatabase>(
+      builder: (context, db, child) {
         return Scaffold(
-          floatingActionButton: FloatingActionButton(
-            onPressed: openNewExpenseBox,
-            child: const Icon(Icons.add),
-          ),
-          body: SafeArea(
-            child: Column(
+          appBar: AppBar(title: Text(_appBarTitle)),
+          drawer: Drawer(
+            child: ListView(
+              padding: EdgeInsets.zero,
               children: [
-                // Graph UI
-                SizedBox(
-                  height: 250,
-                  child: FutureBuilder(
-                    future: _monthlyTotalsFuture,
-                    builder: (context, snapshot) {
-                      // data is loaded
-                      if (snapshot.connectionState == ConnectionState.done) {
-                        final monthlyTotals = snapshot.data ?? {};
-
-                        // create the list of monthly summary
-                        List<double> monthlySummary = List.generate(
-                          monthCount,
-                          (index) {
-                            int month = startMonth + index;
-                            int year = startYear + (month - 1) ~/ 12;
-                            month = ((month - 1) % 12) + 1;
-                            return monthlyTotals[year * 12 + month] ?? 0.0;
-                          },
-                        );
-                        return MyBarGraph(
-                          monthlySummary: monthlySummary,
-                          startMonth: startMonth,
-                        );
-                      } else {
-                        // loading ...
-                        return const Center(child: Text("Loading..."));
-                      }
-                    },
+                DrawerHeader(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        'Expense Tracker',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          fontSize: 24,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Net: ${formatAmount(db.getNetBalance())}',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-
-                // Expense List UI
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: value.allExpense.length,
-                    itemBuilder: (context, index) {
-                      // get individual expense
-                      Expense individualExpense = value.allExpense[index];
-
-                      // return list title UI
-                      return MyListTile(
-                        title: individualExpense.name,
-                        trailing: formatAmount(individualExpense.amount),
-                        onEditPressed: (context) =>
-                            openEditBox(individualExpense),
-                        onDeletePressed: (context) =>
-                            openDeleteBox(individualExpense),
-                      );
-                    },
+                ListTile(
+                  leading: const Icon(Icons.calendar_month),
+                  title: const Text('Dashboard'),
+                  selected: _currentPage == AppPage.dashboard,
+                  onTap: () {
+                    setState(() => _currentPage = AppPage.dashboard);
+                    Navigator.pop(context);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.list),
+                  title: const Text('All Transactions'),
+                  selected: _currentPage == AppPage.allTransactions,
+                  onTap: () {
+                    setState(() => _currentPage = AppPage.allTransactions);
+                    Navigator.pop(context);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.bar_chart),
+                  title: const Text('Monthly Summary'),
+                  selected: _currentPage == AppPage.monthlySummary,
+                  onTap: () {
+                    setState(() => _currentPage = AppPage.monthlySummary);
+                    Navigator.pop(context);
+                  },
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(
+                    Icons.remove_circle_outline,
+                    color: Colors.red,
                   ),
+                  title: const Text('Add Expense'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _openAddExpenseDialog();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.add_circle_outline,
+                    color: Colors.green,
+                  ),
+                  title: const Text('Add Income'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _openAddIncomeDialog();
+                  },
                 ),
               ],
             ),
           ),
+          body: _buildBody(db),
         );
       },
     );
   }
 
-  // cancel button
-  Widget _cancelButton() {
-    return MaterialButton(
-      onPressed: () {
-        // pop box
-        Navigator.pop(context);
-
-        // clear controllers
-        nameController.clear();
-        amountController.clear();
-      },
-      child: const Text('Cancel'),
-    );
+  String get _appBarTitle {
+    switch (_currentPage) {
+      case AppPage.dashboard:
+        return 'Dashboard';
+      case AppPage.allTransactions:
+        return 'All Transactions';
+      case AppPage.monthlySummary:
+        return 'Monthly Summary';
+    }
   }
 
-  // Save button - Create new expense
-  Widget _createNewExpenseButton() {
-    return MaterialButton(
-      onPressed: () async {
-        if (nameController.text.isNotEmpty &&
-            amountController.text.isNotEmpty) {
-          // pop box
-          Navigator.pop(context);
-
-          // create new expense
-          Expense newExpense = Expense(
-            name: nameController.text,
-            amount: convertStringToDouble(amountController.text),
-            date: DateTime.now(),
-          );
-
-          // save to db
-          await context.read<ExpenseDatabase>().createNewExpense(newExpense);
-
-          // refresh Graph Data
-          refreshGraphData();
-
-          // clear controllers
-          nameController.clear();
-          amountController.clear();
-        }
-      },
-      child: const Text('Save'),
-    );
+  Widget _buildBody(FinanceDatabase db) {
+    switch (_currentPage) {
+      case AppPage.dashboard:
+        return _buildDashboard(db);
+      case AppPage.allTransactions:
+        return const AllTransactionsPage();
+      case AppPage.monthlySummary:
+        return const MonthlySummaryPage();
+    }
   }
 
-  // Save Button -> Editing an Existing Expense
-  Widget _editExpenseButton(Expense expense) {
-    return MaterialButton(
-      onPressed: () async {
-        // save as long as at least one textfiel has been changed
-        if (nameController.text.isNotEmpty ||
-            amountController.text.isNotEmpty) {
-          // pop box
-          Navigator.pop(context);
+  Widget _buildDashboard(FinanceDatabase db) {
+    final transactionDates = _getTransactionDates(db);
+    final dayTransactions = _getTransactionsForDate(db, _selectedDate);
 
-          // create a new updated expense
-          Expense updatedExpense = Expense(
-            name: nameController.text.isNotEmpty
-                ? nameController.text
-                : expense.name,
-            amount: amountController.text.isNotEmpty
-                ? convertStringToDouble(amountController.text)
-                : expense.amount,
-            date: DateTime.now(),
-          );
-
-          // old expense id
-          int existingId = expense.id;
-
-          // save to db
-          await context.read<ExpenseDatabase>().updateExpeense(
-            existingId,
-            updatedExpense,
-          );
-
-          // refresh graph
-          refreshGraphData();
-        }
-      },
-      child: Text("Edit"),
-    );
-  }
-
-  Widget _deleteExpenseButton(int id) {
-    return MaterialButton(
-      onPressed: () async {
-        // pop box
-        Navigator.pop(context);
-
-        // delete expense from db
-        await context.read<ExpenseDatabase>().deletedExpense(id);
-
-        // refresh graph
-        refreshGraphData();
-      },
-      child: const Text("Delete"),
+    return Column(
+      children: [
+        TableCalendar(
+          firstDay: DateTime(2020),
+          lastDay: DateTime.now().add(const Duration(days: 365)),
+          focusedDay: _focusedDate,
+          selectedDayPredicate: (day) => isSameDay(_selectedDate, day),
+          calendarFormat: _calendarFormat,
+          onFormatChanged: (format) => setState(() => _calendarFormat = format),
+          onDaySelected: (selectedDay, focusedDay) {
+            setState(() {
+              _selectedDate = selectedDay;
+              _focusedDate = focusedDay;
+            });
+          },
+          eventLoader: (day) => transactionDates.contains(day) ? [1] : [],
+          calendarStyle: CalendarStyle(
+            todayDecoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary,
+              shape: BoxShape.circle,
+            ),
+            selectedDecoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.secondary,
+              shape: BoxShape.circle,
+            ),
+            markerDecoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.tertiary,
+              shape: BoxShape.circle,
+            ),
+          ),
+          headerStyle: const HeaderStyle(
+            formatButtonVisible: true,
+            titleCentered: true,
+          ),
+        ),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                DateFormat('EEEE, MMM d').format(_selectedDate),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(
+                'Net: ${formatAmount(db.getNetBalance())}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ],
+          ),
+        ),
+        if (dayTransactions.isEmpty)
+          const Expanded(
+            child: Center(child: Text('No transactions for this day')),
+          )
+        else
+          Expanded(
+            child: ListView.builder(
+              itemCount: dayTransactions.length,
+              itemBuilder: (context, index) {
+                final txn = dayTransactions[index];
+                final isExpense = txn is Expense;
+                return Slidable(
+                  endActionPane: ActionPane(
+                    motion: const StretchMotion(),
+                    children: [
+                      SlidableAction(
+                        onPressed: (_) => isExpense
+                            ? _openEditExpenseDialog(txn)
+                            : _openEditIncomeDialog(txn),
+                        icon: Icons.settings,
+                        backgroundColor: Colors.grey,
+                        foregroundColor: Colors.white,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      SlidableAction(
+                        onPressed: (_) => isExpense
+                            ? _openDeleteExpenseDialog(txn)
+                            : _openDeleteIncomeDialog(txn),
+                        icon: Icons.delete,
+                        backgroundColor: Colors.red,
+                        foregroundColor: Colors.white,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ],
+                  ),
+                  child: ListTile(
+                    leading: Icon(
+                      isExpense ? Icons.arrow_upward : Icons.arrow_downward,
+                      color: isExpense ? Colors.red : Colors.green,
+                    ),
+                    title: Text(txn.name),
+                    subtitle: Text(txn.category.isNotEmpty ? txn.category : ''),
+                    trailing: Text(
+                      '${isExpense ? '-' : '+'}${formatAmount((txn.amount as double).abs())}',
+                      style: TextStyle(
+                        color: isExpense ? Colors.red : Colors.green,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
     );
   }
 }

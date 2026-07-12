@@ -10,6 +10,12 @@ class Expense {
   final String name;
   final double amount;
   final DateTime date;
+  final String category;
 
-  Expense({required this.name, required this.amount, required this.date});
+  Expense({
+    required this.name,
+    required this.amount,
+    required this.date,
+    this.category = '',
+  });
 }

@@ -1,16 +1,15 @@
 import 'package:expense_tracker/database/expense_database.dart';
+import 'package:expense_tracker/pages/splash_page.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'pages/home_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // initialize  db
-  await ExpenseDatabase.initialize();
+  await FinanceDatabase.initialize();
   runApp(
     ChangeNotifierProvider(
-      create: (context) => ExpenseDatabase(),
+      create: (context) => FinanceDatabase(),
       child: const MyApp(),
     ),
   );
@@ -21,9 +20,10 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: HomePage(),
+      theme: ThemeData(fontFamily: 'Excalifont'),
+      home: const SplashPage(),
     );
   }
 }
